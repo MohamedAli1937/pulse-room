@@ -18,6 +18,10 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlin.random.Random
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.util.UUID
@@ -28,6 +32,12 @@ data class TeacherState(
     val participants: Int = 0,
 )
 
+data class LessonSnapshot(
+    val topics: List<Topic>,
+    val events: List<StatusEvent>,
+    val participants: Set<String>,
+)
+
 class RoomServer(private val room: Room, private val port: Int = 8080) {
     private val lock = Any()
     private val json = Json
@@ -36,6 +46,9 @@ class RoomServer(private val room: Room, private val port: Int = 8080) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _state = MutableStateFlow(TeacherState())
+
+    private val botJobs = mutableListOf<Job>()
+
     val state: StateFlow<TeacherState> = _state
 
     private fun now() = System.currentTimeMillis()
@@ -49,6 +62,47 @@ class RoomServer(private val room: Room, private val port: Int = 8080) {
         val text = json.encodeToString(ServerMessage.serializer(), ServerMessage.TopicChanged(name))
         val targets = synchronized(sessions) { sessions.toList() }
         scope.launch { targets.forEach { runCatching { it.send(Frame.Text(text)) } } }
+    }
+
+    private fun pickStatus(topicIndex: Int): Status {
+        val r = Random.nextInt(100)
+        val lostShare = if (topicIndex % 2 == 0) 50 else 15
+        return when {
+            r < lostShare -> Status.LOST
+            r < lostShare + 25 -> Status.UNSURE
+            else -> Status.GOT_IT
+        }
+    }
+
+    fun addBots(count: Int) {
+        val ids = synchronized(lock) {
+            val start = room.participantIds.count { it.startsWith("bot-") }
+            (1..count).map { "bot-${start + it}" }.also { list ->
+                list.forEach { room.join(it, now()) }
+                publish()
+            }
+        }
+        ids.forEach { id ->
+            botJobs += scope.launch {
+                while (isActive) {
+                    delay(Random.nextLong(3_000, 9_000))
+                    synchronized(lock) {
+                        val status = pickStatus(room.topics.size)
+                        if (room.setStatus(id, status, now()) is SetStatusResult.Accepted) publish()
+                    }
+                }
+            }
+        }
+    }
+
+    fun endLesson(): LessonSnapshot {
+        botJobs.forEach { it.cancel() }
+        botJobs.clear()
+        return synchronized(lock) {
+            room.endTopic(now())
+            publish()
+            LessonSnapshot(room.topics, room.events, room.participantIds)
+        }
     }
 
     fun start() {
