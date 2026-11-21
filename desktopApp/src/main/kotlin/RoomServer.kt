@@ -65,6 +65,7 @@ class RoomServer(private val room: Room, private val port: Int = 8080) {
                 }
             }
         }.also { it.start(wait = false) }
+    println("Pulse server listening on port $port")
     }
 
     fun stop() {

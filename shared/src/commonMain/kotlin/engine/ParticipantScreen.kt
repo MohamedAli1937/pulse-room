@@ -67,7 +67,7 @@ fun ParticipantScreen(client: PulseClient, defaultHost: String) {
                     try {
                         client.run(host.trim(), 8080, code.trim())
                     } catch (e: Exception) {
-                        info = "Connection failed"
+                        info = "Connection failed: ${e::class.simpleName}: ${e.message}"
                     }
                     joined = false
                 }
