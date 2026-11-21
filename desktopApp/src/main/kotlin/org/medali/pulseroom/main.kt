@@ -2,6 +2,7 @@ package org.medali.pulseroom
 
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import androidx.compose.material3.MaterialTheme
 
 import engine.Room
 
@@ -20,7 +21,7 @@ fun main() {
             },
             title = "pulse-room",
         ) {
-            App()
+            MaterialTheme { TeacherScreen(server, room.code) }
         }
     }
 }

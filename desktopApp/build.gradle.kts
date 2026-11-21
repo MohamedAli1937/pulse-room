@@ -18,6 +18,9 @@ dependencies {
     implementation(libs.ktor.server.cio)
     implementation(libs.ktor.server.websockets)
     implementation(libs.kotlinx.serialization.json)
+
+    implementation(compose.material3)
+    implementation(compose.foundation)
 }
 
 compose.desktop {

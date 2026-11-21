@@ -47,4 +47,15 @@ class Room(
         nextAllowedAt[participantId] = next
         return SetStatusResult.Accepted(next)
     }
+
+    fun currentCounts(): Map<Status, Int> {
+        val topic = currentTopic
+        val counts = Status.entries.associateWith { 0 }.toMutableMap()
+        for (p in participantIds) {
+            val s = if (topic == null) Status.NEUTRAL else
+                eventList.lastOrNull { it.participantId == p && it.topicId == topic.id }?.status ?: Status.NEUTRAL
+            counts[s] = counts.getValue(s) + 1
+        }
+        return counts
+    }
 }
