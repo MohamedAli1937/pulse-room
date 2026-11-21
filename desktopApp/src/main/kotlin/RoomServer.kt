@@ -53,7 +53,7 @@ class RoomServer(private val room: Room, private val port: Int = 8080) {
                                 if (id == null) {
                                     ServerMessage.Rejected("join first")
                                 } else when (val r = room.setStatus(id, msg.status, now())) {
-                                    is SetStatusResult.Accepted -> ServerMessage.StatusAccepted(r.nextAllowedAtMs)
+                                    is SetStatusResult.Accepted -> { println("status $msg from $id"); ServerMessage.StatusAccepted(r.nextAllowedAtMs - now()) }
                                     is SetStatusResult.TooSoon -> ServerMessage.Rejected("too soon", r.retryAfterMs)
                                     SetStatusResult.NoActiveTopic -> ServerMessage.Rejected("no active topic")
                                     SetStatusResult.UnknownParticipant -> ServerMessage.Rejected("unknown participant")
