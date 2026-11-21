@@ -1,0 +1,50 @@
+package engine
+
+sealed interface SetStatusResult {
+    data class Accepted(val nextAllowedAtMs: Long) : SetStatusResult
+    data class TooSoon(val retryAfterMs: Long) : SetStatusResult
+    data object NoActiveTopic : SetStatusResult
+    data object UnknownParticipant : SetStatusResult
+}
+
+class Room(
+    val code: String,
+    private val cooldownMs: Long = 30_000,
+    private val firstDelayMs: Long = 20_000,
+) {
+    private val nextAllowedAt = mutableMapOf<String, Long>()
+    private val topicList = mutableListOf<Topic>()
+    private val eventList = mutableListOf<StatusEvent>()
+
+    val topics: List<Topic> get() = topicList.toList()
+    val events: List<StatusEvent> get() = eventList.toList()
+    val participantIds: Set<String> get() = nextAllowedAt.keys.toSet()
+    val currentTopic: Topic? get() = topicList.lastOrNull()?.takeIf { it.endedAt == null }
+
+    fun join(participantId: String, nowMs: Long) {
+        nextAllowedAt[participantId] = nowMs + firstDelayMs
+    }
+
+    fun startTopic(name: String, nowMs: Long): Topic {
+        endTopic(nowMs)
+        val topic = Topic(id = "t${topicList.size + 1}", name = name, startedAt = nowMs, endedAt = null)
+        topicList += topic
+        nextAllowedAt.keys.toList().forEach { nextAllowedAt[it] = nowMs + firstDelayMs }
+        return topic
+    }
+
+    fun endTopic(nowMs: Long) {
+        val current = currentTopic ?: return
+        topicList[topicList.lastIndex] = current.copy(endedAt = nowMs)
+    }
+
+    fun setStatus(participantId: String, status: Status, nowMs: Long): SetStatusResult {
+        val allowedAt = nextAllowedAt[participantId] ?: return SetStatusResult.UnknownParticipant
+        val topic = currentTopic ?: return SetStatusResult.NoActiveTopic
+        if (nowMs < allowedAt) return SetStatusResult.TooSoon(allowedAt - nowMs)
+        eventList += StatusEvent(participantId, topic.id, status, nowMs)
+        val next = nowMs + cooldownMs
+        nextAllowedAt[participantId] = next
+        return SetStatusResult.Accepted(next)
+    }
+}
