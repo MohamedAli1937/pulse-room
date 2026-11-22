@@ -32,29 +32,12 @@ import java.net.InetSocketAddress
 import java.util.UUID
 import kotlin.random.Random
 
-data class TeacherState(
-    val code: String = "",
-    val topicName: String? = null,
-    val counts: Map<Status, Int> = Status.entries.associateWith { 0 },
-    val participants: Int = 0,
-    val simulated: Int = 0,
-    val intervalSec: Int = 30,
-    val port: Int = 0,
-)
-
-data class LessonSnapshot(
-    val topics: List<Topic>,
-    val events: List<StatusEvent>,
-    val participants: Set<String>,
-    val presence: Map<String, List<Interval>>,
-)
-
 private fun newCode(): String {
     val alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
     return (1..5).map { alphabet.random() }.joinToString("")
 }
 
-class RoomServer() {
+class RoomServer() : LessonController {
     private val lock = Any()
     private val json = Json
     private var server: EmbeddedServer<*, *>? = null
@@ -76,7 +59,7 @@ class RoomServer() {
     private var room = createRoom()
 
     private val _state = MutableStateFlow(TeacherState())
-    val state: StateFlow<TeacherState> = _state
+    override val state: StateFlow<TeacherState> = _state
 
     init { publish() }
 
@@ -101,12 +84,12 @@ class RoomServer() {
         scope.launch { targets.forEach { runCatching { it.send(Frame.Text(text)) } } }
     }
 
-    fun startTopic(name: String) {
+    override fun startTopic(name: String) {
         synchronized(lock) { room.startTopic(name, now()); publish() }
         broadcast(ServerMessage.TopicChanged(name))
     }
 
-    fun setInterval(seconds: Int) {
+    override fun setInterval(seconds: Int) {
         synchronized(lock) {
             intervalSec = seconds
             room.cooldownMs = seconds * 1000L
@@ -115,7 +98,7 @@ class RoomServer() {
         }
     }
 
-    fun newLesson() {
+    override fun newLesson() {
         botJobs.forEach { it.cancel() }
         botJobs.clear()
         synchronized(lock) { room = createRoom(); clientToPid.clear(); pidSessions.clear(); publish() }
@@ -131,7 +114,7 @@ class RoomServer() {
         }
     }
 
-    fun addBots(count: Int) {
+    override fun addBots(count: Int) {
         val ids = synchronized(lock) {
             val start = room.participantIds.count { it.startsWith("bot-") }
             (1..count).map { "bot-${start + it}" }.also { list ->
@@ -152,7 +135,7 @@ class RoomServer() {
         }
     }
 
-    fun endLesson(): LessonSnapshot {
+    override fun endLesson(): LessonSnapshot {
         botJobs.forEach { it.cancel() }
         botJobs.clear()
         val snapshot = synchronized(lock) {
@@ -163,6 +146,8 @@ class RoomServer() {
         broadcast(ServerMessage.RoomClosed())
         return snapshot
     }
+
+    override fun connectionHelp(): List<String> = localAddresses().map { "$it:$boundPort" }
 
     private fun startDiscovery() {
         scope.launch {

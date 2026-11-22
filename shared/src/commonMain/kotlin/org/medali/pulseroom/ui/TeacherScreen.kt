@@ -1,4 +1,4 @@
-package org.medali.pulseroom
+package org.medali.pulseroom.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,10 +22,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import engine.LessonController
+import engine.LessonSnapshot
 import engine.Status
 
 @Composable
-fun TeacherScreen(server: RoomServer, onClose: () -> Unit) {
+fun TeacherScreen(server: LessonController, onClose: () -> Unit) {
     val state by server.state.collectAsState()
     var topicInput by remember { mutableStateOf("") }
     var report by remember { mutableStateOf<LessonSnapshot?>(null) }
@@ -50,15 +52,14 @@ fun TeacherScreen(server: RoomServer, onClose: () -> Unit) {
             Text(if (showHelp) "Hide connection help" else "Connection help")
         }
         if (showHelp) {
-            val addresses = remember { localAddresses() }
-            val main = addresses.firstOrNull()
+            val addresses = remember { server.connectionHelp() }
             Text(
                 "Students on the same Wi-Fi find this room automatically with the code. " +
                     "If that fails, they can enter this address under Advanced: " +
-                    (main?.let { "$it:${state.port}" } ?: "not found")
+                    (addresses.firstOrNull() ?: "not found")
             )
             if (addresses.size > 1) {
-                Text("If it does not work, try: " + addresses.drop(1).joinToString(", ") { "$it:${state.port}" })
+                Text("If it does not work, try: " + addresses.drop(1).joinToString(", "))
             }
         }
 

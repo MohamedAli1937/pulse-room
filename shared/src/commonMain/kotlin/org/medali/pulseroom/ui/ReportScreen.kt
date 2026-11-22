@@ -1,4 +1,4 @@
-package org.medali.pulseroom
+package org.medali.pulseroom.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import engine.LessonSnapshot
 import engine.Level
 import engine.Status
 import engine.buildTimeline
@@ -66,7 +67,7 @@ private fun TopicLabels(labels: List<Pair<String, Int>>) {
 
 @Composable
 fun ReportScreen(report: LessonSnapshot, onNewLesson: () -> Unit) {
-    val now = System.currentTimeMillis()
+    val now = report.topics.lastOrNull()?.endedAt ?: 0L
     val totalMs = report.topics.sumOf { (it.endedAt ?: now) - it.startedAt }
     val bucketMs = maxOf(1_000L, totalMs / 60)
     val timelines = report.topics.map {
