@@ -9,19 +9,26 @@ sealed interface SetStatusResult {
 
 class Room(
     val code: String,
-    private val cooldownMs: Long = 30_000,
-    private val firstDelayMs: Long = 20_000,
+    var cooldownMs: Long = 30_000,
+    var firstDelayMs: Long = 20_000,
 ) {
     private val nextAllowedAt = mutableMapOf<String, Long>()
     private val topicList = mutableListOf<Topic>()
     private val eventList = mutableListOf<StatusEvent>()
+    private val joinedAt = mutableMapOf<String, Long>()
 
+    val joinTimes: Map<String, Long> get() = joinedAt.toMap()
     val topics: List<Topic> get() = topicList.toList()
     val events: List<StatusEvent> get() = eventList.toList()
     val participantIds: Set<String> get() = nextAllowedAt.keys.toSet()
     val currentTopic: Topic? get() = topicList.lastOrNull()?.takeIf { it.endedAt == null }
 
     fun join(participantId: String, nowMs: Long) {
+        if (participantId in nextAllowedAt) {
+            left.remove(participantId)
+            return
+        }
+        joinedAt[participantId] = nowMs
         nextAllowedAt[participantId] = nowMs + firstDelayMs
     }
 
@@ -51,11 +58,19 @@ class Room(
     fun currentCounts(): Map<Status, Int> {
         val topic = currentTopic
         val counts = Status.entries.associateWith { 0 }.toMutableMap()
-        for (p in participantIds) {
+        for (p in activeParticipantIds) {
             val s = if (topic == null) Status.NEUTRAL else
                 eventList.lastOrNull { it.participantId == p && it.topicId == topic.id }?.status ?: Status.NEUTRAL
             counts[s] = counts.getValue(s) + 1
         }
         return counts
+    }
+
+    private val left = mutableMapOf<String, Long>()
+    val leaveTimes: Map<String, Long> get() = left.toMap()
+    val activeParticipantIds: Set<String> get() = nextAllowedAt.keys - left.keys
+
+    fun leave(participantId: String, nowMs: Long) {
+        if (participantId in nextAllowedAt && participantId !in left) left[participantId] = nowMs
     }
 }

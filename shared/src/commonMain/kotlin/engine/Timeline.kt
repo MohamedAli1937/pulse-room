@@ -22,6 +22,8 @@ fun buildTimeline(
     events: List<StatusEvent>,
     nowMs: Long,
     bucketMs: Long = 15_000,
+    joinedAt: Map<String, Long> = emptyMap(),
+    leftAt: Map<String, Long> = emptyMap(),
 ): List<Bucket> {
     val end = topic.endedAt ?: nowMs
     val byParticipant = events
@@ -35,6 +37,8 @@ fun buildTimeline(
         val sampleAt = minOf(start + bucketMs, end)
         val counts = Status.entries.associateWith { 0 }.toMutableMap()
         for (p in participants) {
+            if ((joinedAt[p] ?: Long.MIN_VALUE) > sampleAt) continue
+            if ((leftAt[p] ?: Long.MAX_VALUE) < sampleAt) continue
             val status = byParticipant[p]?.lastOrNull { it.at <= sampleAt }?.status ?: Status.NEUTRAL
             counts[status] = counts.getValue(status) + 1
         }
