@@ -1,6 +1,7 @@
 package org.medali.pulseroom
 
 import engine.*
+import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.EmbeddedServer
@@ -38,14 +39,14 @@ data class TeacherState(
     val participants: Int = 0,
     val simulated: Int = 0,
     val intervalSec: Int = 30,
+    val port: Int = 0,
 )
 
 data class LessonSnapshot(
     val topics: List<Topic>,
     val events: List<StatusEvent>,
     val participants: Set<String>,
-    val joinedAt: Map<String, Long>,
-    val leftAt: Map<String, Long>,
+    val presence: Map<String, List<Interval>>,
 )
 
 private fun newCode(): String {
@@ -53,7 +54,7 @@ private fun newCode(): String {
     return (1..5).map { alphabet.random() }.joinToString("")
 }
 
-class RoomServer(private val port: Int = HOST_PORT) {
+class RoomServer() {
     private val lock = Any()
     private val json = Json
     private var server: EmbeddedServer<*, *>? = null
@@ -64,6 +65,7 @@ class RoomServer(private val port: Int = HOST_PORT) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val botJobs = mutableListOf<Job>()
     private var stopped = false
+    private var boundPort = 0
 
     private var intervalSec = 30
     private fun createRoom() = Room(
@@ -89,6 +91,7 @@ class RoomServer(private val port: Int = HOST_PORT) {
             participants = active.size,
             simulated = active.count { it.startsWith("bot-") },
             intervalSec = intervalSec,
+            port = boundPort,
         )
     }
 
@@ -155,7 +158,7 @@ class RoomServer(private val port: Int = HOST_PORT) {
         val snapshot = synchronized(lock) {
             room.endTopic(now())
             publish()
-            LessonSnapshot(room.topics, room.events, room.participantIds, room.joinTimes, room.leaveTimes)
+            LessonSnapshot(room.topics, room.events, room.participantIds, room.presenceIntervals)
         }
         broadcast(ServerMessage.RoomClosed())
         return snapshot
@@ -163,31 +166,37 @@ class RoomServer(private val port: Int = HOST_PORT) {
 
     private fun startDiscovery() {
         scope.launch {
-            try {
-                val socket = DatagramSocket(null).apply {
-                    reuseAddress = true
-                    bind(InetSocketAddress(DISCOVERY_PORT))
+            var socket: DatagramSocket? = null
+            for (p in DISCOVERY_PORTS) {
+                try {
+                    socket = DatagramSocket(null).apply { bind(InetSocketAddress(p)) }
+                    break
+                } catch (e: Exception) {
+                    socket = null
                 }
-                discoverySocket = socket
+            }
+            val s = socket ?: return@launch
+            discoverySocket = s
+            try {
                 val buffer = ByteArray(128)
                 while (isActive) {
                     val packet = DatagramPacket(buffer, buffer.size)
-                    socket.receive(packet)
+                    s.receive(packet)
                     val text = String(packet.data, 0, packet.length)
                     val code = synchronized(lock) { room.code }
                     if (text == "PULSE?$code") {
-                        val reply = "PULSE!$port".toByteArray()
-                        socket.send(DatagramPacket(reply, reply.size, packet.address, packet.port))
+                        val reply = "PULSE!$boundPort".toByteArray()
+                        s.send(DatagramPacket(reply, reply.size, packet.address, packet.port))
                     }
                 }
             } catch (e: Exception) {
-                // socket closed on stop, or the discovery port is already in use
+                // socket closed on stop
             }
         }
     }
 
     fun start() {
-        server = embeddedServer(CIO, port = port, host = "0.0.0.0") {
+        val module: Application.() -> Unit = {
             install(WebSockets)
             routing {
                 webSocket("/ws") {
@@ -249,9 +258,24 @@ class RoomServer(private val port: Int = HOST_PORT) {
                     }
                 }
             }
-        }.also { it.start(wait = false) }
+        }
+
+        var lastError: Throwable? = null
+        for (p in HOST_PORTS) {
+            try {
+                val candidate = embeddedServer(CIO, port = p, host = "0.0.0.0", module = module)
+                candidate.start(wait = false)
+                server = candidate
+                boundPort = p
+                break
+            } catch (e: Exception) {
+                lastError = e
+            }
+        }
+        if (server == null) throw IllegalStateException("No free port among $HOST_PORTS", lastError)
+        synchronized(lock) { publish() }
         startDiscovery()
-        println("Pulse server listening on port $port")
+        println("Pulse server listening on port $boundPort")
     }
 
     fun stop() {

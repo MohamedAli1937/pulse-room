@@ -64,7 +64,19 @@ private fun HomeScreen(onCreate: () -> Unit, onJoin: () -> Unit) {
 
 @Composable
 private fun TeacherHost(onExit: () -> Unit) {
-    val server = remember { RoomServer().also { it.start(); currentServer = it } }
+    val result = remember {
+        runCatching { RoomServer().also { it.start(); currentServer = it } }
+    }
+    val server = result.getOrNull()
+    if (server == null) {
+        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Could not start the room.", style = MaterialTheme.typography.headlineSmall)
+            Text(result.exceptionOrNull()?.message ?: "Unknown error")
+            Text("Another copy of Pulse Room may already be running. Close it and try again.")
+            Button(onClick = onExit) { Text("Back") }
+        }
+        return
+    }
     DisposableEffect(Unit) {
         onDispose {
             server.stop()

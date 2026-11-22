@@ -10,6 +10,10 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.serialization.json.Json
 import kotlin.random.Random
 
+enum class ConnectResult { SESSION_ENDED, WRONG_CODE, NOT_FOUND }
+
+private enum class Attempt { UNREACHABLE, WRONG_CODE, SESSION }
+
 class PulseClient(private val http: HttpClient) {
     private val json = Json
     private val clientId = Random.nextLong().toULong().toString(16) + Random.nextLong().toULong().toString(16)
@@ -17,21 +21,57 @@ class PulseClient(private val http: HttpClient) {
     private val _messages = MutableSharedFlow<ServerMessage>(extraBufferCapacity = 16)
     val messages: SharedFlow<ServerMessage> = _messages
 
-    /** Returns true if a teacher was reached (even if the session later ended). */
-    suspend fun connect(code: String, manualHost: String?): Boolean {
-        if (!manualHost.isNullOrBlank()) return run(manualHost.trim(), code)
-        if (run("localhost", code)) return true
-        val found = discoverHost(code) ?: return false
-        return run(found, code)
+    suspend fun connect(code: String, manualHost: String?): ConnectResult {
+        var wrongCode = false
+
+        suspend fun tryHost(host: String, ports: List<Int>): Boolean {
+            for (p in ports) {
+                when (run(host, p, code)) {
+                    Attempt.SESSION -> return true
+                    Attempt.WRONG_CODE -> wrongCode = true
+                    Attempt.UNREACHABLE -> {}
+                }
+            }
+            return false
+        }
+
+        if (!manualHost.isNullOrBlank()) {
+            val text = manualHost.trim()
+            val explicit = text.substringAfter(':', "").toIntOrNull()
+            val host = text.substringBefore(':')
+            if (tryHost(host, if (explicit != null) listOf(explicit) else HOST_PORTS)) {
+                return ConnectResult.SESSION_ENDED
+            }
+            return if (wrongCode) ConnectResult.WRONG_CODE else ConnectResult.NOT_FOUND
+        }
+
+        if (tryHost("localhost", HOST_PORTS)) return ConnectResult.SESSION_ENDED
+        val found = discoverHost(code)
+        if (found != null && tryHost(found.host, listOf(found.port))) return ConnectResult.SESSION_ENDED
+        return if (wrongCode) ConnectResult.WRONG_CODE else ConnectResult.NOT_FOUND
     }
 
-    private suspend fun run(host: String, code: String): Boolean {
-        var connected = false
+    private suspend fun run(host: String, port: Int, code: String): Attempt {
+        var outcome = Attempt.UNREACHABLE
         try {
-            http.webSocket(host = host, port = HOST_PORT, path = "/ws") {
-                connected = true
+            http.webSocket(host = host, port = port, path = "/ws") {
                 sendToServer = { m: ClientMessage -> send(Frame.Text(json.encodeToString(ClientMessage.serializer(), m))) }
                 sendToServer?.invoke(ClientMessage.Join(code, clientId))
+
+                var first: ServerMessage? = null
+                for (frame in incoming) {
+                    if (frame is Frame.Text) {
+                        first = json.decodeFromString(ServerMessage.serializer(), frame.readText())
+                        break
+                    }
+                }
+                if (first == null) return@webSocket
+                if (first is ServerMessage.Rejected) {
+                    outcome = Attempt.WRONG_CODE
+                    return@webSocket
+                }
+                outcome = Attempt.SESSION
+                _messages.emit(first)
                 for (frame in incoming) {
                     if (frame is Frame.Text) {
                         _messages.emit(json.decodeFromString(ServerMessage.serializer(), frame.readText()))
@@ -45,7 +85,7 @@ class PulseClient(private val http: HttpClient) {
         } finally {
             sendToServer = null
         }
-        return connected
+        return outcome
     }
 
     suspend fun setStatus(status: Status) {

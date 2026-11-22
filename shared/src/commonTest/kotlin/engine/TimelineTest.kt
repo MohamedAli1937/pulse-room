@@ -27,7 +27,7 @@ class TimelineTest {
         val topic = Topic("t1", "Loops", startedAt = 0, endedAt = 60_000)
         val tl = buildTimeline(
             topic, setOf("a", "b"), emptyList(), nowMs = 60_000,
-            joinedAt = mapOf("a" to 0L, "b" to 40_000L),
+            presence = mapOf("a" to listOf(Interval(0)), "b" to listOf(Interval(40_000))),
         )
         assertEquals(1, tl[0].counts[Status.NEUTRAL])
         assertEquals(2, tl[3].counts[Status.NEUTRAL])
@@ -36,8 +36,27 @@ class TimelineTest {
     @Test
     fun leftStudentIsNotCountedAfterLeaving() {
         val topic = Topic("t1", "Loops", startedAt = 0, endedAt = 60_000)
-        val tl = buildTimeline(topic, setOf("a", "b"), emptyList(), nowMs = 60_000, leftAt = mapOf("b" to 20_000L))
+        val tl = buildTimeline(
+            topic, setOf("a", "b"), emptyList(), nowMs = 60_000,
+            presence = mapOf("a" to listOf(Interval(0)), "b" to listOf(Interval(0, 20_000))),
+        )
         assertEquals(2, tl[0].counts[Status.NEUTRAL])
         assertEquals(1, tl[3].counts[Status.NEUTRAL])
+    }
+
+    @Test
+    fun studentWhoLeavesAndReturnsIsNotCountedDuringTheGap() {
+        val topic = Topic("t1", "Loops", startedAt = 0, endedAt = 60_000)
+        val tl = buildTimeline(
+            topic, setOf("a", "b"), emptyList(), nowMs = 60_000,
+            presence = mapOf(
+                "a" to listOf(Interval(0)),
+                "b" to listOf(Interval(0, 10_000), Interval(50_000)),
+            ),
+        )
+        assertEquals(1, tl[0].counts[Status.NEUTRAL])
+        assertEquals(1, tl[1].counts[Status.NEUTRAL])
+        assertEquals(1, tl[2].counts[Status.NEUTRAL])
+        assertEquals(2, tl[3].counts[Status.NEUTRAL])
     }
 }

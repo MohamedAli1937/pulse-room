@@ -104,10 +104,14 @@ fun ParticipantScreen(client: PulseClient, onBack: (() -> Unit)? = null) {
                         connecting = true
                         job = scope.launch {
                             try {
-                                val reached = client.connect(code.trim(), manualHost)
+                                val result = client.connect(code.trim(), manualHost)
                                 resetSession()
-                                info = if (reached) "Connection to the lesson was lost."
-                                else "No room found for this code. Check that you are on the same Wi-Fi."
+                                info = when (result) {
+                                    ConnectResult.SESSION_ENDED -> "Connection to the lesson was lost."
+                                    ConnectResult.WRONG_CODE -> "Wrong room code."
+                                    ConnectResult.NOT_FOUND ->
+                                        "No room found for this code. Check that you are on the same Wi-Fi."
+                                }
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {

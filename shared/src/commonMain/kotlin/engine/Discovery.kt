@@ -1,3 +1,5 @@
 package engine
 
-expect suspend fun discoverHost(code: String): String?
+data class DiscoveredHost(val host: String, val port: Int)
+
+expect suspend fun discoverHost(code: String): DiscoveredHost?

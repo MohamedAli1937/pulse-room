@@ -15,22 +15,31 @@ class Room(
     private val nextAllowedAt = mutableMapOf<String, Long>()
     private val topicList = mutableListOf<Topic>()
     private val eventList = mutableListOf<StatusEvent>()
-    private val joinedAt = mutableMapOf<String, Long>()
 
-    val joinTimes: Map<String, Long> get() = joinedAt.toMap()
+    private val presence = mutableMapOf<String, MutableList<Interval>>()
+    val presenceIntervals: Map<String, List<Interval>> get() = presence.mapValues { it.value.toList() }
+    val activeParticipantIds: Set<String> get() = presence.filterValues { it.last().to == null }.keys
+
+    fun join(participantId: String, nowMs: Long) {
+        val list = presence[participantId]
+        if (list == null) {
+            presence[participantId] = mutableListOf(Interval(nowMs))
+            nextAllowedAt[participantId] = nowMs + firstDelayMs
+        } else if (list.last().to != null) {
+            list += Interval(nowMs)
+        }
+    }
+
+    fun leave(participantId: String, nowMs: Long) {
+        val list = presence[participantId] ?: return
+        val last = list.last()
+        if (last.to == null) list[list.lastIndex] = last.copy(to = nowMs)
+    }
+
     val topics: List<Topic> get() = topicList.toList()
     val events: List<StatusEvent> get() = eventList.toList()
     val participantIds: Set<String> get() = nextAllowedAt.keys.toSet()
     val currentTopic: Topic? get() = topicList.lastOrNull()?.takeIf { it.endedAt == null }
-
-    fun join(participantId: String, nowMs: Long) {
-        if (participantId in nextAllowedAt) {
-            left.remove(participantId)
-            return
-        }
-        joinedAt[participantId] = nowMs
-        nextAllowedAt[participantId] = nowMs + firstDelayMs
-    }
 
     fun startTopic(name: String, nowMs: Long): Topic {
         endTopic(nowMs)
@@ -64,13 +73,5 @@ class Room(
             counts[s] = counts.getValue(s) + 1
         }
         return counts
-    }
-
-    private val left = mutableMapOf<String, Long>()
-    val leaveTimes: Map<String, Long> get() = left.toMap()
-    val activeParticipantIds: Set<String> get() = nextAllowedAt.keys - left.keys
-
-    fun leave(participantId: String, nowMs: Long) {
-        if (participantId in nextAllowedAt && participantId !in left) left[participantId] = nowMs
     }
 }

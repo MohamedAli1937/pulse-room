@@ -3,8 +3,8 @@ package engine
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-const val HOST_PORT = 8080
-const val DISCOVERY_PORT = 8081
+val HOST_PORTS = listOf(8765, 9265, 7865, 11265, 21265)
+val DISCOVERY_PORTS = listOf(8766, 9266, 7866, 11266, 21266)
 
 @Serializable
 sealed interface ClientMessage {

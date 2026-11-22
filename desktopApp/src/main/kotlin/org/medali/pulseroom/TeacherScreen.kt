@@ -51,11 +51,15 @@ fun TeacherScreen(server: RoomServer, onClose: () -> Unit) {
         }
         if (showHelp) {
             val addresses = remember { localAddresses() }
+            val main = addresses.firstOrNull()
             Text(
                 "Students on the same Wi-Fi find this room automatically with the code. " +
                     "If that fails, they can enter this address under Advanced: " +
-                    addresses.joinToString(", ").ifEmpty { "not found" }
+                    (main?.let { "$it:${state.port}" } ?: "not found")
             )
+            if (addresses.size > 1) {
+                Text("If it does not work, try: " + addresses.drop(1).joinToString(", ") { "$it:${state.port}" })
+            }
         }
 
         if (!hasTopic) Text("Students can join now. Start the first topic when you are ready.")
