@@ -13,55 +13,109 @@ import io.ktor.websocket.WebSocketSession
 import io.ktor.websocket.readText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import kotlin.random.Random
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetSocketAddress
 import java.util.UUID
+import kotlin.random.Random
 
 data class TeacherState(
+    val code: String = "",
     val topicName: String? = null,
     val counts: Map<Status, Int> = Status.entries.associateWith { 0 },
     val participants: Int = 0,
+    val simulated: Int = 0,
+    val intervalSec: Int = 30,
 )
 
 data class LessonSnapshot(
     val topics: List<Topic>,
     val events: List<StatusEvent>,
     val participants: Set<String>,
+    val joinedAt: Map<String, Long>,
+    val leftAt: Map<String, Long>,
 )
 
-class RoomServer(private val room: Room, private val port: Int = 8080) {
+private fun newCode(): String {
+    val alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    return (1..5).map { alphabet.random() }.joinToString("")
+}
+
+class RoomServer(private val port: Int = HOST_PORT) {
     private val lock = Any()
     private val json = Json
     private var server: EmbeddedServer<*, *>? = null
+    private var discoverySocket: DatagramSocket? = null
     private val sessions = mutableSetOf<WebSocketSession>()
+    private val clientToPid = mutableMapOf<String, String>()
+    private val pidSessions = mutableMapOf<String, WebSocketSession>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val botJobs = mutableListOf<Job>()
+    private var stopped = false
+
+    private var intervalSec = 30
+    private fun createRoom() = Room(
+        newCode(),
+        cooldownMs = intervalSec * 1000L,
+        firstDelayMs = minOf(intervalSec * 1000L, 20_000L),
+    )
+    private var room = createRoom()
 
     private val _state = MutableStateFlow(TeacherState())
-
-    private val botJobs = mutableListOf<Job>()
-
     val state: StateFlow<TeacherState> = _state
+
+    init { publish() }
 
     private fun now() = System.currentTimeMillis()
 
     private fun publish() {
-        _state.value = TeacherState(room.currentTopic?.name, room.currentCounts(), room.participantIds.size)
+        val active = room.activeParticipantIds
+        _state.value = TeacherState(
+            code = room.code,
+            topicName = room.currentTopic?.name,
+            counts = room.currentCounts(),
+            participants = active.size,
+            simulated = active.count { it.startsWith("bot-") },
+            intervalSec = intervalSec,
+        )
+    }
+
+    private fun broadcast(message: ServerMessage) {
+        val text = json.encodeToString(ServerMessage.serializer(), message)
+        val targets = synchronized(sessions) { sessions.toList() }
+        scope.launch { targets.forEach { runCatching { it.send(Frame.Text(text)) } } }
     }
 
     fun startTopic(name: String) {
         synchronized(lock) { room.startTopic(name, now()); publish() }
-        val text = json.encodeToString(ServerMessage.serializer(), ServerMessage.TopicChanged(name))
-        val targets = synchronized(sessions) { sessions.toList() }
-        scope.launch { targets.forEach { runCatching { it.send(Frame.Text(text)) } } }
+        broadcast(ServerMessage.TopicChanged(name))
+    }
+
+    fun setInterval(seconds: Int) {
+        synchronized(lock) {
+            intervalSec = seconds
+            room.cooldownMs = seconds * 1000L
+            room.firstDelayMs = minOf(seconds * 1000L, 20_000L)
+            publish()
+        }
+    }
+
+    fun newLesson() {
+        botJobs.forEach { it.cancel() }
+        botJobs.clear()
+        synchronized(lock) { room = createRoom(); clientToPid.clear(); pidSessions.clear(); publish() }
     }
 
     private fun pickStatus(topicIndex: Int): Status {
@@ -98,10 +152,37 @@ class RoomServer(private val room: Room, private val port: Int = 8080) {
     fun endLesson(): LessonSnapshot {
         botJobs.forEach { it.cancel() }
         botJobs.clear()
-        return synchronized(lock) {
+        val snapshot = synchronized(lock) {
             room.endTopic(now())
             publish()
-            LessonSnapshot(room.topics, room.events, room.participantIds)
+            LessonSnapshot(room.topics, room.events, room.participantIds, room.joinTimes, room.leaveTimes)
+        }
+        broadcast(ServerMessage.RoomClosed())
+        return snapshot
+    }
+
+    private fun startDiscovery() {
+        scope.launch {
+            try {
+                val socket = DatagramSocket(null).apply {
+                    reuseAddress = true
+                    bind(InetSocketAddress(DISCOVERY_PORT))
+                }
+                discoverySocket = socket
+                val buffer = ByteArray(128)
+                while (isActive) {
+                    val packet = DatagramPacket(buffer, buffer.size)
+                    socket.receive(packet)
+                    val text = String(packet.data, 0, packet.length)
+                    val code = synchronized(lock) { room.code }
+                    if (text == "PULSE?$code") {
+                        val reply = "PULSE!$port".toByteArray()
+                        socket.send(DatagramPacket(reply, reply.size, packet.address, packet.port))
+                    }
+                }
+            } catch (e: Exception) {
+                // socket closed on stop, or the discovery port is already in use
+            }
         }
     }
 
@@ -125,9 +206,13 @@ class RoomServer(private val room: Room, private val port: Int = 8080) {
                             val reply: ServerMessage = when (msg) {
                                 is ClientMessage.Join -> synchronized(lock) {
                                     if (msg.roomCode != room.code) {
-                                        ServerMessage.Rejected("wrong room code")
+                                        ServerMessage.Rejected("Wrong room code.")
                                     } else {
-                                        val id = pid ?: UUID.randomUUID().toString().also { pid = it }
+                                        val known = if (msg.clientId.isNotEmpty()) clientToPid[msg.clientId] else null
+                                        val id = pid ?: known ?: UUID.randomUUID().toString()
+                                        pid = id
+                                        if (msg.clientId.isNotEmpty()) clientToPid[msg.clientId] = id
+                                        pidSessions[id] = this
                                         room.join(id, now())
                                         publish()
                                         ServerMessage.Joined(id, room.currentTopic?.name)
@@ -152,15 +237,34 @@ class RoomServer(private val room: Room, private val port: Int = 8080) {
                         }
                     } finally {
                         synchronized(sessions) { sessions -= this }
+                        pid?.let { id ->
+                            synchronized(lock) {
+                                if (pidSessions[id] === this) {
+                                    pidSessions.remove(id)
+                                    room.leave(id, now())
+                                    publish()
+                                }
+                            }
+                        }
                     }
                 }
             }
         }.also { it.start(wait = false) }
+        startDiscovery()
         println("Pulse server listening on port $port")
     }
 
     fun stop() {
-        server?.stop(1000, 2000)
+        if (stopped) return
+        stopped = true
+        botJobs.forEach { it.cancel() }
+        val text = json.encodeToString(ServerMessage.serializer(), ServerMessage.RoomClosed())
+        val targets = synchronized(sessions) { sessions.toList() }
+        runBlocking {
+            targets.forEach { runCatching { withTimeout(500) { it.send(Frame.Text(text)) } } }
+        }
+        discoverySocket?.close()
+        server?.stop(300, 1000)
         scope.cancel()
     }
 }
