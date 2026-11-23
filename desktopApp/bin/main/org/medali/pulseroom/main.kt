@@ -26,12 +26,12 @@ import androidx.compose.ui.window.application
 private enum class Mode { HOME, TEACHER, STUDENT }
 
 @Volatile
-private var currentServer: RoomServer? = null
+private var currentSession: LocalSession? = null
 
 fun main() = application {
     var mode by remember { mutableStateOf(Mode.HOME) }
     Window(
-        onCloseRequest = { currentServer?.stop(); exitApplication() },
+        onCloseRequest = { currentSession?.stop(); exitApplication() },
         title = "Pulse Room",
     ) {
         MaterialTheme {
@@ -66,23 +66,25 @@ private fun HomeScreen(onCreate: () -> Unit, onJoin: () -> Unit) {
 @Composable
 private fun TeacherHost(onExit: () -> Unit) {
     val result = remember {
-        runCatching { RoomServer().also { it.start(); currentServer = it } }
+        runCatching { LocalSession().also { it.start(); currentSession = it } }
     }
-    val server = result.getOrNull()
-    if (server == null) {
+    val session = result.getOrNull()
+    if (session == null) {
         Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Could not start the room.", style = MaterialTheme.typography.headlineSmall)
-            Text(result.exceptionOrNull()?.message ?: "Unknown error")
-            Text("Another copy of Pulse Room may already be running. Close it and try again.")
+            Text(
+                generateSequence(result.exceptionOrNull()) { it.cause }
+                    .joinToString("\n") { "${it::class.simpleName}: ${it.message}" }
+            )
             Button(onClick = onExit) { Text("Back") }
         }
         return
     }
     DisposableEffect(Unit) {
         onDispose {
-            server.stop()
-            if (currentServer === server) currentServer = null
+            session.stop()
+            if (currentSession === session) currentSession = null
         }
     }
-    TeacherScreen(server, onClose = onExit)
+    TeacherScreen(session.host, onClose = onExit)
 }
