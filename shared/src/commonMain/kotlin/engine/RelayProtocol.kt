@@ -5,7 +5,8 @@ import kotlinx.serialization.Serializable
 
 const val RELAY_PORT = 8787
 
-const val DEFAULT_RELAY_URL = "ws://localhost:8787"
+/** Public relay run by the project author. It is public by design and not a secret. */
+const val DEFAULT_RELAY_URL = "wss://pulse-relay.tail3e79c9.ts.net"
 
 @Serializable
 sealed interface HostFrame {

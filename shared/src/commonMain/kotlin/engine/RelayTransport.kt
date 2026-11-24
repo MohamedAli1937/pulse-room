@@ -53,10 +53,11 @@ class RelayTransport(
     fun start() {
         job = scope.launch {
             while (isActive) {
-                host.reportStatus("online", "Online: connecting...")
+                host.reportStatus("online", "Online: connecting to $relayUrl ...")
+                var failure = "connection closed"
                 try {
                     http.webSocket(urlString = "${relayUrl.trimEnd('/')}/host") {
-                        while (outbox.tryReceive().isSuccess) {}
+                        while (outbox.tryReceive().isSuccess) { /* drop frames queued while offline */ }
                         host.reportStatus("online", "Online: connected")
                         val writer = launch { for (text in outbox) send(Frame.Text(text)) }
                         val watcher = launch {
@@ -74,9 +75,11 @@ class RelayTransport(
                     }
                 } catch (e: CancellationException) {
                     throw e
-                } catch (e: Exception) {}
+                } catch (e: Exception) {
+                    failure = "${e::class.simpleName}: ${e.message}"
+                }
                 locked(connLock) { conns.clear() }
-                host.reportStatus("online", "Online: reconnecting...")
+                host.reportStatus("online", "Online: reconnecting ($failure)")
                 delay(2_000)
             }
         }

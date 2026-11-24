@@ -19,3 +19,8 @@ captures/
 !*.xcworkspace/contents.xcworkspacedata
 **/xcshareddata/WorkspaceSettings.xcsettings
 node_modules/
+
+desktopApp/bin/
+diagnose.ps1
+.env
+*.keystore
