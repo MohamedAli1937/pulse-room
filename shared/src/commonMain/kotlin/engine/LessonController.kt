@@ -24,6 +24,7 @@ data class TeacherState(
     val joinBurst: Boolean = false,
     val participantList: List<ParticipantInfo> = emptyList(),
     val blockedList: List<BlockedInfo> = emptyList(),
+    val connectionStatus: List<String> = emptyList(),
 )
 
 data class LessonSnapshot(

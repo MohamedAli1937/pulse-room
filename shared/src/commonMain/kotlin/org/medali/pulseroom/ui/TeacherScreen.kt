@@ -74,6 +74,7 @@ fun TeacherScreen(server: LessonController, onClose: () -> Unit) {
                 Text("Room code", style = MaterialTheme.typography.titleMedium)
                 Text(formatCode(state.code), style = MaterialTheme.typography.displaySmall)
                 Text("Students joined: $real" + if (state.simulated > 0) " (+${state.simulated} simulated)" else "")
+                state.connectionStatus.forEach { Text(it) }
                 if (state.roomLocked) Text("Room locked: no new students can join.")
             }
             val link = remember(state.code, state.port) { server.joinLink() }

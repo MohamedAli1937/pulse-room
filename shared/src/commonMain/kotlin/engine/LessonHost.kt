@@ -55,6 +55,7 @@ class LessonHost(
     private val excluded = mutableSetOf<String>()
     private val recentJoins = mutableListOf<Long>()
     private val botJobs = mutableListOf<Job>()
+    private val statuses = linkedMapOf<String, String>()
 
     private val _state = MutableStateFlow(TeacherState())
     override val state: StateFlow<TeacherState> = _state
@@ -64,6 +65,13 @@ class LessonHost(
     fun attach(transport: HostTransport) {
         locked(lock) {
             this.transport = transport
+            publish()
+        }
+    }
+
+    fun reportStatus(source: String, text: String) {
+        locked(lock) {
+            statuses[source] = text
             publish()
         }
     }
@@ -332,6 +340,7 @@ class LessonHost(
             joinBurst = joinBurst,
             participantList = list,
             blockedList = excluded.mapNotNull { id -> members[id]?.let { BlockedInfo(id, it.nickname) } },
+            connectionStatus = statuses.values.toList(),
         )
     }
 }

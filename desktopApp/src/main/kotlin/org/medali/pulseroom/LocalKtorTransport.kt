@@ -54,7 +54,7 @@ class LocalKtorTransport(
     override fun close(connectionId: String) {
         val session = sessions[connectionId] ?: return
         scope.launch {
-            delay(400) // let the "removed" message reach the student first
+            delay(400)
             runCatching { session.close() }
         }
     }
@@ -109,7 +109,6 @@ class LocalKtorTransport(
             }
         }
         if (server == null) throw IllegalStateException("No free port among $HOST_PORTS", lastError)
-        host.attach(this)
         startDiscovery()
         println("Pulse server listening on port $boundPort")
     }
@@ -138,9 +137,7 @@ class LocalKtorTransport(
                         s.send(DatagramPacket(reply, reply.size, packet.address, packet.port))
                     }
                 }
-            } catch (e: Exception) {
-                // socket closed on stop
-            }
+            } catch (e: Exception) {}
         }
     }
 
@@ -154,15 +151,19 @@ class LocalKtorTransport(
     }
 }
 
-/** One teacher session on the desktop: the shared lesson host plus the local network transport. */
-class LocalSession {
+class LocalSession(relayUrl: String? = null) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val host = LessonHost(scope, now = { System.currentTimeMillis() })
-    private val transport = LocalKtorTransport(host, scope)
+    private val local = LocalKtorTransport(host, scope)
+    private val relay = relayUrl?.let { RelayTransport(host, scope, it) }
+    private val all = CompositeTransport(listOfNotNull(local, relay))
 
     fun start() {
         try {
-            transport.start()
+            host.attach(all)
+            local.start()
+            relay?.start()
+            host.reportStatus("local", "Classroom network: ready")
         } catch (e: Exception) {
             scope.cancel()
             throw e
@@ -170,7 +171,10 @@ class LocalSession {
     }
 
     fun stop() {
-        transport.stop()
+        all.broadcast(ServerMessage.RoomClosed())
+        Thread.sleep(400)
+        relay?.stop()
+        local.stop()
         scope.cancel()
     }
 }

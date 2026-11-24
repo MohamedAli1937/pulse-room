@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 fun ParticipantScreen(client: PulseClient, onBack: (() -> Unit)? = null, scanner: QrScanner? = null) {
     var code by remember { mutableStateOf("") }
     var manualHost by remember { mutableStateOf("") }
+    var relayUrl by remember { mutableStateOf("") }
     var showAdvanced by remember { mutableStateOf(false) }
     var nickname by remember { mutableStateOf("") }
     var joined by remember { mutableStateOf(false) }
@@ -60,12 +61,12 @@ fun ParticipantScreen(client: PulseClient, onBack: (() -> Unit)? = null, scanner
         connecting = true
         job = scope.launch {
             try {
-                val result = client.connect(normalizeCode(codeText), manualHost, link)
+                val result = client.connect(normalizeCode(codeText), manualHost, link, relayUrl)
                 resetSession()
                 info = when (result) {
                     ConnectResult.SESSION_ENDED -> "Connection to the lesson was lost."
                     ConnectResult.WRONG_CODE -> client.rejectionReason ?: "Wrong room code."
-                    ConnectResult.NOT_FOUND -> "No room found for this code. Check that you are on the same Wi-Fi."
+                    ConnectResult.NOT_FOUND -> "No room found for this code. Check the code and your connection."
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -121,6 +122,10 @@ fun ParticipantScreen(client: PulseClient, onBack: (() -> Unit)? = null, scanner
                 OutlinedTextField(
                     manualHost, { manualHost = it },
                     label = { Text("Teacher address (optional)") }, singleLine = true,
+                )
+                OutlinedTextField(
+                    relayUrl, { relayUrl = it },
+                    label = { Text("Online relay address (optional)") }, singleLine = true,
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

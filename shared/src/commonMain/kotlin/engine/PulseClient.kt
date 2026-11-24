@@ -28,18 +28,26 @@ class PulseClient(private val http: HttpClient) {
         if (reason != REJECT_WRONG_CODE || lastRejection == null) lastRejection = reason
     }
 
-    suspend fun connect(code: String, manualHost: String?, link: JoinLink? = null): ConnectResult {
+    suspend fun connect(
+        code: String,
+        manualHost: String?,
+        link: JoinLink? = null,
+        relayOverride: String? = null,
+    ): ConnectResult {
         lastRejection = null
         var wrongCode = false
 
-        suspend fun tryHost(host: String, ports: List<Int>): Boolean {
-            for (p in ports) {
-                when (run(host, p, code)) {
-                    Attempt.SESSION -> return true
-                    Attempt.WRONG_CODE -> wrongCode = true
-                    Attempt.UNREACHABLE -> {}
-                }
+        suspend fun tryUrl(url: String): Boolean {
+            when (run(url, code)) {
+                Attempt.SESSION -> return true
+                Attempt.WRONG_CODE -> wrongCode = true
+                Attempt.UNREACHABLE -> {}
             }
+            return false
+        }
+
+        suspend fun tryHost(host: String, ports: List<Int>): Boolean {
+            for (p in ports) if (tryUrl("ws://$host:$p/ws")) return true
             return false
         }
 
@@ -53,20 +61,23 @@ class PulseClient(private val http: HttpClient) {
             if (tryHost(host, if (explicit != null) listOf(explicit) else HOST_PORTS)) {
                 return ConnectResult.SESSION_ENDED
             }
-            return if (wrongCode) ConnectResult.WRONG_CODE else ConnectResult.NOT_FOUND
+        } else {
+            if (tryHost("localhost", HOST_PORTS)) return ConnectResult.SESSION_ENDED
+            for (f in discoverHosts()) {
+                if (tryHost(f.host, listOf(f.port))) return ConnectResult.SESSION_ENDED
+            }
         }
-        if (tryHost("localhost", HOST_PORTS)) return ConnectResult.SESSION_ENDED
-        for (f in discoverHosts()) {
-            if (tryHost(f.host, listOf(f.port))) return ConnectResult.SESSION_ENDED
-        }
+        val relay = relayOverride?.trim().orEmpty().ifEmpty { DEFAULT_RELAY_URL }
+        if (tryUrl("${relay.trimEnd('/')}/join/$code")) return ConnectResult.SESSION_ENDED
+
         return if (wrongCode) ConnectResult.WRONG_CODE else ConnectResult.NOT_FOUND
     }
 
-    private suspend fun run(host: String, port: Int, code: String): Attempt {
+    private suspend fun run(url: String, code: String): Attempt {
         var outcome = Attempt.UNREACHABLE
         try {
-            http.webSocket(host = host, port = port, path = "/ws") {
-                sendToServer = { m: ClientMessage -> send(Frame.Text(json.encodeToString(ClientMessage.serializer(), m))) }
+            http.webSocket(urlString = url) {
+                sendToServer = { m -> send(Frame.Text(json.encodeToString(ClientMessage.serializer(), m))) }
                 sendToServer?.invoke(ClientMessage.Join(code, clientId))
 
                 var first: ServerMessage? = null

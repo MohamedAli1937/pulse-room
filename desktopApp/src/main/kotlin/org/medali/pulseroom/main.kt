@@ -1,6 +1,5 @@
 package org.medali.pulseroom
 
-import org.medali.pulseroom.ui.TeacherScreen
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import engine.DEFAULT_RELAY_URL
+import org.medali.pulseroom.ui.TeacherScreen
 
 private enum class Mode { HOME, TEACHER, STUDENT }
 
@@ -30,6 +31,7 @@ private var currentSession: LocalSession? = null
 
 fun main() = application {
     var mode by remember { mutableStateOf(Mode.HOME) }
+    var online by remember { mutableStateOf(false) }
     Window(
         onCloseRequest = { currentSession?.stop(); exitApplication() },
         title = "Pulse Room",
@@ -37,10 +39,10 @@ fun main() = application {
         MaterialTheme {
             when (mode) {
                 Mode.HOME -> HomeScreen(
-                    onCreate = { mode = Mode.TEACHER },
+                    onCreate = { withOnline -> online = withOnline; mode = Mode.TEACHER },
                     onJoin = { mode = Mode.STUDENT },
                 )
-                Mode.TEACHER -> TeacherHost(onExit = { mode = Mode.HOME })
+                Mode.TEACHER -> TeacherHost(online, onExit = { mode = Mode.HOME })
                 Mode.STUDENT -> App(onBack = { mode = Mode.HOME })
             }
         }
@@ -48,7 +50,7 @@ fun main() = application {
 }
 
 @Composable
-private fun HomeScreen(onCreate: () -> Unit, onJoin: () -> Unit) {
+private fun HomeScreen(onCreate: (Boolean) -> Unit, onJoin: () -> Unit) {
     Column(
         Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.Center,
@@ -57,16 +59,21 @@ private fun HomeScreen(onCreate: () -> Unit, onJoin: () -> Unit) {
         Text("Pulse Room", style = MaterialTheme.typography.headlineLarge)
         Text("See how your class is following, live.")
         Spacer(Modifier.height(24.dp))
-        Button(onClick = onCreate) { Text("Create room") }
+        Button(onClick = { onCreate(false) }) { Text("Create room (classroom)") }
+        Spacer(Modifier.height(8.dp))
+        Button(onClick = { onCreate(true) }) { Text("Create room + online students") }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = onJoin) { Text("Join room") }
     }
 }
 
 @Composable
-private fun TeacherHost(onExit: () -> Unit) {
+private fun TeacherHost(online: Boolean, onExit: () -> Unit) {
     val result = remember {
-        runCatching { LocalSession().also { it.start(); currentSession = it } }
+        runCatching {
+            val relayUrl = if (online) System.getenv("PULSE_RELAY_URL") ?: DEFAULT_RELAY_URL else null
+            LocalSession(relayUrl).also { it.start(); currentSession = it }
+        }
     }
     val session = result.getOrNull()
     if (session == null) {
