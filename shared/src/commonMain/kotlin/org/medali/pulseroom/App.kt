@@ -9,13 +9,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import engine.ParticipantScreen
 import engine.PulseClient
+import engine.QrScanner
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.websocket.WebSockets
 import androidx.compose.ui.Modifier
 
 @Composable
-fun App(onBack: (() -> Unit)? = null) {
+fun App(onBack: (() -> Unit)? = null, scanner: QrScanner? = null) {
     MaterialTheme {
         val client = remember {
             PulseClient(HttpClient {
@@ -29,7 +30,7 @@ fun App(onBack: (() -> Unit)? = null) {
                 .safeContentPadding()
                 .fillMaxSize(),
         ) {
-            ParticipantScreen(client, onBack)
+            ParticipantScreen(client, onBack, scanner)
         }
     }
 }

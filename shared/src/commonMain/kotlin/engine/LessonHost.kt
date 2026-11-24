@@ -9,21 +9,15 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.random.Random
 
-/** How a lesson host talks to students. Local server, online relay and demo script each implement this. */
 interface HostTransport {
     val port: Int
     fun send(connectionId: String, message: ServerMessage)
     fun broadcast(message: ServerMessage)
-    fun connectionHelp(): List<String>
+    fun addresses(): List<String>
 }
 
 fun randomId(): String =
     Random.nextLong().toULong().toString(16) + Random.nextLong().toULong().toString(16)
-
-fun newRoomCode(): String {
-    val alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-    return (1..5).map { alphabet.random() }.joinToString("")
-}
 
 class LessonHost(
     private val scope: CoroutineScope,
@@ -57,8 +51,6 @@ class LessonHost(
         }
     }
 
-    // ---- called by transports ----
-
     fun onMessage(connectionId: String, message: ClientMessage) {
         val reply = locked(lock) {
             when (message) {
@@ -74,7 +66,7 @@ class LessonHost(
     }
 
     private fun handleJoin(connectionId: String, msg: ClientMessage.Join): ServerMessage {
-        if (msg.roomCode != room.code) return ServerMessage.Rejected("Wrong room code.")
+        if (normalizeCode(msg.roomCode) != room.code) return ServerMessage.Rejected("Wrong room code.")
         val known = if (msg.clientId.isNotEmpty()) clientToPid[msg.clientId] else null
         val id = connToPid[connectionId] ?: known ?: randomId()
         connToPid[connectionId] = id
@@ -100,15 +92,12 @@ class LessonHost(
 
     private fun handleDisconnect(connectionId: String) {
         val id = connToPid.remove(connectionId) ?: return
-        // A student who already rejoined on a newer connection must not be marked as gone.
         if (pidToConn[id] == connectionId) {
             pidToConn.remove(id)
             room.leave(id, now())
             publish()
         }
     }
-
-    // ---- called by the teacher's screen ----
 
     override fun startTopic(name: String) {
         locked(lock) {
@@ -149,9 +138,13 @@ class LessonHost(
         }
     }
 
-    override fun connectionHelp(): List<String> = transport?.connectionHelp() ?: emptyList()
+    override fun connectionHelp(): List<String> =
+        transport?.let { t -> t.addresses().map { "$it:${t.port}" } }.orEmpty()
 
-    // ---- demo bots (testing only; the separate demo sandbox replaces this later) ----
+    override fun joinLink(): String {
+        val t = transport
+        return JoinLink(locked(lock) { room.code }, t?.addresses().orEmpty().take(3), t?.port ?: 0).toUri()
+    }
 
     private fun pickStatus(topicIndex: Int): Status {
         val r = Random.nextInt(100)

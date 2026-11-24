@@ -27,4 +27,5 @@ interface LessonController {
     fun endLesson(): LessonSnapshot
     fun newLesson()
     fun connectionHelp(): List<String>
+    fun joinLink(): String
 }

@@ -21,7 +21,7 @@ class PulseClient(private val http: HttpClient) {
     private val _messages = MutableSharedFlow<ServerMessage>(extraBufferCapacity = 16)
     val messages: SharedFlow<ServerMessage> = _messages
 
-    suspend fun connect(code: String, manualHost: String?): ConnectResult {
+    suspend fun connect(code: String, manualHost: String?, link: JoinLink? = null): ConnectResult {
         var wrongCode = false
 
         suspend fun tryHost(host: String, ports: List<Int>): Boolean {
@@ -35,6 +35,9 @@ class PulseClient(private val http: HttpClient) {
             return false
         }
 
+        if (link != null && link.port > 0) {
+            for (h in link.hosts) if (tryHost(h, listOf(link.port))) return ConnectResult.SESSION_ENDED
+        }
         if (!manualHost.isNullOrBlank()) {
             val text = manualHost.trim()
             val explicit = text.substringAfter(':', "").toIntOrNull()
@@ -44,10 +47,10 @@ class PulseClient(private val http: HttpClient) {
             }
             return if (wrongCode) ConnectResult.WRONG_CODE else ConnectResult.NOT_FOUND
         }
-
         if (tryHost("localhost", HOST_PORTS)) return ConnectResult.SESSION_ENDED
-        val found = discoverHost(code)
-        if (found != null && tryHost(found.host, listOf(found.port))) return ConnectResult.SESSION_ENDED
+        for (f in discoverHosts()) {
+            if (tryHost(f.host, listOf(f.port))) return ConnectResult.SESSION_ENDED
+        }
         return if (wrongCode) ConnectResult.WRONG_CODE else ConnectResult.NOT_FOUND
     }
 
@@ -81,7 +84,6 @@ class PulseClient(private val http: HttpClient) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            // not reachable, or the session dropped
         } finally {
             sendToServer = null
         }

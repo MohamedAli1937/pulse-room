@@ -12,7 +12,7 @@ private class FakeTransport : HostTransport {
     val broadcasts = mutableListOf<ServerMessage>()
     override fun send(connectionId: String, message: ServerMessage) { sent += connectionId to message }
     override fun broadcast(message: ServerMessage) { broadcasts += message }
-    override fun connectionHelp() = listOf("test")
+    override fun addresses() = listOf("192.168.1.5")
 }
 
 class LessonHostTest {
@@ -96,5 +96,14 @@ class LessonHostTest {
         assertTrue(transport.broadcasts.first() is ServerMessage.TopicChanged)
         host.endLesson()
         assertTrue(transport.broadcasts.last() is ServerMessage.RoomClosed)
+    }
+
+    @Test
+    fun joinLinkCarriesCodeAddressAndPort() {
+        val (host, _) = newHost()
+        assertEquals(
+            JoinLink(host.state.value.code, listOf("192.168.1.5"), 1234).toUri(),
+            host.joinLink(),
+        )
     }
 }

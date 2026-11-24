@@ -14,6 +14,7 @@ dependencies {
     implementation(project(":shared"))
 
     implementation(libs.androidx.activity.compose)
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 
     implementation(libs.compose.uiToolingPreview)
     implementation(libs.ktor.client.okhttp)

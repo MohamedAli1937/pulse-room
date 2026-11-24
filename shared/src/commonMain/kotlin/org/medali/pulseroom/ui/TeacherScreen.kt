@@ -1,10 +1,13 @@
 package org.medali.pulseroom.ui
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -20,11 +23,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import engine.LessonController
 import engine.LessonSnapshot
 import engine.Status
+import engine.formatCode
+import io.github.alexzhirkevich.qrose.rememberQrCodePainter
 
 @Composable
 fun TeacherScreen(server: LessonController, onClose: () -> Unit) {
@@ -46,8 +53,22 @@ fun TeacherScreen(server: LessonController, onClose: () -> Unit) {
         Modifier.padding(24.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Room code: ${state.code}", style = MaterialTheme.typography.headlineLarge)
-        Text("Students joined: $real" + if (state.simulated > 0) " (+${state.simulated} simulated)" else "")
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Room code", style = MaterialTheme.typography.titleMedium)
+                Text(formatCode(state.code), style = MaterialTheme.typography.displaySmall)
+                Text("Students joined: $real" + if (state.simulated > 0) " (+${state.simulated} simulated)" else "")
+            }
+            val link = remember(state.code, state.port) { server.joinLink() }
+            Image(
+                painter = rememberQrCodePainter(link),
+                contentDescription = "QR code to join this room",
+                modifier = Modifier.size(180.dp).background(Color.White).padding(8.dp),
+            )
+        }
         TextButton(onClick = { showHelp = !showHelp }) {
             Text(if (showHelp) "Hide connection help" else "Connection help")
         }

@@ -47,7 +47,7 @@ class LocalKtorTransport(
         outboxes.values.forEach { it.trySend(text) }
     }
 
-    override fun connectionHelp(): List<String> = localAddresses().map { "$it:$boundPort" }
+    override fun addresses(): List<String> = localAddresses()
 
     fun start() {
         val module: Application.() -> Unit = {
@@ -119,7 +119,7 @@ class LocalKtorTransport(
                     val packet = DatagramPacket(buffer, buffer.size)
                     s.receive(packet)
                     val text = String(packet.data, 0, packet.length)
-                    if (text == "PULSE?${host.state.value.code}") {
+                    if (text == "PULSE?") {
                         val reply = "PULSE!$boundPort".toByteArray()
                         s.send(DatagramPacket(reply, reply.size, packet.address, packet.port))
                     }

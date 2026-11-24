@@ -26,7 +26,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-fun ParticipantScreen(client: PulseClient, onBack: (() -> Unit)? = null) {
+fun ParticipantScreen(client: PulseClient, onBack: (() -> Unit)? = null, scanner: QrScanner? = null) {
     var code by remember { mutableStateOf("") }
     var manualHost by remember { mutableStateOf("") }
     var showAdvanced by remember { mutableStateOf(false) }
@@ -51,6 +51,27 @@ fun ParticipantScreen(client: PulseClient, onBack: (() -> Unit)? = null) {
         job = null
         resetSession()
         info = message
+    }
+
+    fun startJoin(codeText: String, link: JoinLink? = null) {
+        info = ""
+        connecting = true
+        job = scope.launch {
+            try {
+                val result = client.connect(normalizeCode(codeText), manualHost, link)
+                resetSession()
+                info = when (result) {
+                    ConnectResult.SESSION_ENDED -> "Connection to the lesson was lost."
+                    ConnectResult.WRONG_CODE -> "Wrong room code."
+                    ConnectResult.NOT_FOUND -> "No room found for this code. Check that you are on the same Wi-Fi."
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                resetSession()
+                info = "Connection failed: ${e.message}"
+            }
+        }
     }
 
     LaunchedEffect(client) {
@@ -87,7 +108,8 @@ fun ParticipantScreen(client: PulseClient, onBack: (() -> Unit)? = null) {
         if (!joined) {
             Text("Join a lesson", style = MaterialTheme.typography.headlineSmall)
             OutlinedTextField(
-                code, { code = it.uppercase().take(8) },
+                code,
+                { code = it.uppercase().filter { c -> c.isLetterOrDigit() || c == '-' }.take(9) },
                 label = { Text("Room code") }, singleLine = true,
             )
             if (showAdvanced) {
@@ -98,29 +120,25 @@ fun ParticipantScreen(client: PulseClient, onBack: (() -> Unit)? = null) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
-                    enabled = code.isNotBlank() && !connecting,
-                    onClick = {
-                        info = ""
-                        connecting = true
-                        job = scope.launch {
-                            try {
-                                val result = client.connect(code.trim(), manualHost)
-                                resetSession()
-                                info = when (result) {
-                                    ConnectResult.SESSION_ENDED -> "Connection to the lesson was lost."
-                                    ConnectResult.WRONG_CODE -> "Wrong room code."
-                                    ConnectResult.NOT_FOUND ->
-                                        "No room found for this code. Check that you are on the same Wi-Fi."
-                                }
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                resetSession()
-                                info = "Connection failed: ${e.message}"
-                            }
-                        }
-                    },
+                    enabled = isValidCode(normalizeCode(code)) && !connecting,
+                    onClick = { startJoin(code) },
                 ) { Text(if (connecting) "Searching..." else "Join") }
+                if (scanner != null) {
+                    OutlinedButton(
+                        enabled = !connecting,
+                        onClick = {
+                            scanner.scan { text ->
+                                val link = text?.let { JoinLink.parse(it) }
+                                if (link == null) {
+                                    info = "That is not a Pulse Room QR code."
+                                } else {
+                                    code = formatCode(link.code)
+                                    startJoin(link.code, link)
+                                }
+                            }
+                        },
+                    ) { Text("Scan QR") }
+                }
                 TextButton(onClick = { showAdvanced = !showAdvanced }) { Text("Advanced") }
                 if (onBack != null) TextButton(onClick = onBack) { Text("Back") }
             }
