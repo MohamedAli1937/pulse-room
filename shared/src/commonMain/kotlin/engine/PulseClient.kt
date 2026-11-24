@@ -21,7 +21,15 @@ class PulseClient(private val http: HttpClient) {
     private val _messages = MutableSharedFlow<ServerMessage>(extraBufferCapacity = 16)
     val messages: SharedFlow<ServerMessage> = _messages
 
+    private var lastRejection: String? = null
+    val rejectionReason: String? get() = lastRejection
+
+    private fun noteRejection(reason: String) {
+        if (reason != REJECT_WRONG_CODE || lastRejection == null) lastRejection = reason
+    }
+
     suspend fun connect(code: String, manualHost: String?, link: JoinLink? = null): ConnectResult {
+        lastRejection = null
         var wrongCode = false
 
         suspend fun tryHost(host: String, ports: List<Int>): Boolean {
@@ -70,6 +78,7 @@ class PulseClient(private val http: HttpClient) {
                 }
                 if (first == null) return@webSocket
                 if (first is ServerMessage.Rejected) {
+                    noteRejection(first.reason)
                     outcome = Attempt.WRONG_CODE
                     return@webSocket
                 }

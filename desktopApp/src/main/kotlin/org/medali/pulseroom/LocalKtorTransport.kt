@@ -10,12 +10,15 @@ import io.ktor.server.routing.routing
 import io.ktor.server.websocket.WebSockets
 import io.ktor.server.websocket.webSocket
 import io.ktor.websocket.Frame
+import io.ktor.websocket.WebSocketSession
+import io.ktor.websocket.close
 import io.ktor.websocket.readText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
@@ -31,6 +34,7 @@ class LocalKtorTransport(
 ) : HostTransport {
     private val json = Json
     private val outboxes = ConcurrentHashMap<String, Channel<String>>()
+    private val sessions = ConcurrentHashMap<String, WebSocketSession>()
     private var server: EmbeddedServer<*, *>? = null
     private var discoverySocket: DatagramSocket? = null
     private var boundPort = 0
@@ -47,6 +51,14 @@ class LocalKtorTransport(
         outboxes.values.forEach { it.trySend(text) }
     }
 
+    override fun close(connectionId: String) {
+        val session = sessions[connectionId] ?: return
+        scope.launch {
+            delay(400) // let the "removed" message reach the student first
+            runCatching { session.close() }
+        }
+    }
+
     override fun addresses(): List<String> = localAddresses()
 
     fun start() {
@@ -57,6 +69,7 @@ class LocalKtorTransport(
                     val id = randomId()
                     val outbox = Channel<String>(Channel.UNLIMITED)
                     outboxes[id] = outbox
+                    sessions[id] = this
                     launch {
                         for (text in outbox) runCatching { send(Frame.Text(text)) }
                     }
@@ -74,6 +87,7 @@ class LocalKtorTransport(
                             host.onMessage(id, msg)
                         }
                     } finally {
+                        sessions.remove(id)
                         outboxes.remove(id)
                         outbox.close()
                         host.onDisconnected(id)

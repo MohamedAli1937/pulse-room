@@ -6,6 +6,8 @@ import kotlinx.serialization.Serializable
 val HOST_PORTS = listOf(8765, 9265, 7865, 11265, 21265)
 val DISCOVERY_PORTS = listOf(8766, 9266, 7866, 11266, 21266)
 
+const val REJECT_WRONG_CODE = "Wrong room code."
+
 @Serializable
 sealed interface ClientMessage {
     @Serializable @SerialName("join")
@@ -18,7 +20,7 @@ sealed interface ClientMessage {
 @Serializable
 sealed interface ServerMessage {
     @Serializable @SerialName("joined")
-    data class Joined(val participantId: String, val topicName: String?) : ServerMessage
+    data class Joined(val participantId: String, val topicName: String?, val nickname: String = "") : ServerMessage
 
     @Serializable @SerialName("status_accepted")
     data class StatusAccepted(val cooldownMs: Long) : ServerMessage
@@ -31,4 +33,7 @@ sealed interface ServerMessage {
 
     @Serializable @SerialName("room_closed")
     data class RoomClosed(val reason: String = "ended") : ServerMessage
+
+    @Serializable @SerialName("removed")
+    data class Removed(val reason: String = "removed") : ServerMessage
 }

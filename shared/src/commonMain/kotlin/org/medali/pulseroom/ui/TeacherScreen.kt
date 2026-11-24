@@ -31,7 +31,18 @@ import engine.LessonController
 import engine.LessonSnapshot
 import engine.Status
 import engine.formatCode
+import engine.formatDuration
 import io.github.alexzhirkevich.qrose.rememberQrCodePainter
+
+@Composable
+private fun ChoiceRow(options: List<Int>, selected: Int, label: (Int) -> String, onSelect: (Int) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { o ->
+            if (o == selected) Button(onClick = { onSelect(o) }) { Text(label(o)) }
+            else OutlinedButton(onClick = { onSelect(o) }) { Text(label(o)) }
+        }
+    }
+}
 
 @Composable
 fun TeacherScreen(server: LessonController, onClose: () -> Unit) {
@@ -39,6 +50,8 @@ fun TeacherScreen(server: LessonController, onClose: () -> Unit) {
     var topicInput by remember { mutableStateOf("") }
     var report by remember { mutableStateOf<LessonSnapshot?>(null) }
     var showHelp by remember { mutableStateOf(false) }
+    var showParticipants by remember { mutableStateOf(false) }
+    var confirmRecent by remember { mutableStateOf(false) }
 
     val finished = report
     if (finished != null) {
@@ -61,6 +74,7 @@ fun TeacherScreen(server: LessonController, onClose: () -> Unit) {
                 Text("Room code", style = MaterialTheme.typography.titleMedium)
                 Text(formatCode(state.code), style = MaterialTheme.typography.displaySmall)
                 Text("Students joined: $real" + if (state.simulated > 0) " (+${state.simulated} simulated)" else "")
+                if (state.roomLocked) Text("Room locked: no new students can join.")
             }
             val link = remember(state.code, state.port) { server.joinLink() }
             Image(
@@ -69,18 +83,31 @@ fun TeacherScreen(server: LessonController, onClose: () -> Unit) {
                 modifier = Modifier.size(180.dp).background(Color.White).padding(8.dp),
             )
         }
+
         TextButton(onClick = { showHelp = !showHelp }) {
             Text(if (showHelp) "Hide connection help" else "Connection help")
         }
         if (showHelp) {
             val addresses = remember { server.connectionHelp() }
             Text(
-                "Students on the same Wi-Fi find this room automatically with the code. " +
+                "Students on the same Wi-Fi find this room with the code or the QR. " +
                     "If that fails, they can enter this address under Advanced: " +
                     (addresses.firstOrNull() ?: "not found")
             )
             if (addresses.size > 1) {
                 Text("If it does not work, try: " + addresses.drop(1).joinToString(", "))
+            }
+        }
+
+        if (state.joinBurst) {
+            Text(
+                "Many students joined within seconds. If you do not recognize them, " +
+                    "lock the room or remove the recent joins.",
+                color = Color(0xFFE53935),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { server.setLocked(true) }) { Text("Lock room") }
+                OutlinedButton(onClick = { server.dismissAlert() }) { Text("Dismiss") }
             }
         }
 
@@ -113,10 +140,66 @@ fun TeacherScreen(server: LessonController, onClose: () -> Unit) {
         }
 
         Text("Students can change their status every:")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(15, 30, 60).forEach { s ->
-                if (state.intervalSec == s) Button(onClick = { server.setInterval(s) }) { Text("${s}s") }
-                else OutlinedButton(onClick = { server.setInterval(s) }) { Text("${s}s") }
+        ChoiceRow(listOf(15, 30, 60), state.intervalSec, { "${it}s" }) { server.setInterval(it) }
+
+        Text("Room access", style = MaterialTheme.typography.titleMedium)
+        Button(onClick = { server.setLocked(!state.roomLocked) }) {
+            Text(if (state.roomLocked) "Unlock room" else "Lock room")
+        }
+        Text("Maximum students:")
+        ChoiceRow(listOf(30, 60, 100, 200), state.maxStudents, { "$it" }) { server.setMaxStudents(it) }
+
+        TextButton(onClick = { showParticipants = !showParticipants }) {
+            Text(if (showParticipants) "Hide participants" else "Participants ($real)")
+        }
+        if (showParticipants) {
+            Text(
+                "Names are random nicknames. Statuses are never shown here, so students can answer honestly. " +
+                    "Remove lets a student rejoin. Block also bars that device and leaves its answers out of the report. You can unblock later."
+            )
+            state.participantList.forEach { p ->
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(p.nickname, Modifier.weight(1f))
+                    Text(
+                        "joined ${formatDuration(p.joinedSec)}" +
+                            if (p.rejectedRequests > 0) ", ${p.rejectedRequests} rejected" else ""
+                    )
+                    OutlinedButton(onClick = { server.remove(p.id) }) { Text("Remove") }
+                    OutlinedButton(onClick = { server.block(p.id) }) { Text("Block") }
+                }
+            }
+            OutlinedButton(
+                onClick = {
+                    if (confirmRecent) {
+                        server.removeRecentJoins(5)
+                        confirmRecent = false
+                    } else {
+                        confirmRecent = true
+                    }
+                },
+            ) {
+                Text(
+                    if (confirmRecent) "Tap again: remove and block everyone who joined in the last 5 minutes"
+                    else "Remove everyone who joined in the last 5 minutes"
+                )
+            }
+            if (state.blockedList.isNotEmpty()) {
+                Text("Blocked (${state.blockedList.size})", style = MaterialTheme.typography.titleSmall)
+                state.blockedList.forEach { b ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(b.nickname, Modifier.weight(1f))
+                        OutlinedButton(onClick = { server.unblock(b.id) }) { Text("Unblock") }
+                    }
+                }
+                TextButton(onClick = { server.unblockAll() }) { Text("Unblock all") }
             }
         }
 

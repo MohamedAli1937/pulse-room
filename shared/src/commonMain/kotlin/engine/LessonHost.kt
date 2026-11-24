@@ -13,20 +13,32 @@ interface HostTransport {
     val port: Int
     fun send(connectionId: String, message: ServerMessage)
     fun broadcast(message: ServerMessage)
+    fun close(connectionId: String)
     fun addresses(): List<String>
 }
 
 fun randomId(): String =
     Random.nextLong().toULong().toString(16) + Random.nextLong().toULong().toString(16)
 
+private class Member(val id: String, val nickname: String, val joinedAtMs: Long) {
+    var rejected = 0
+}
+
 class LessonHost(
     private val scope: CoroutineScope,
     private val now: () -> Long,
+    private val floodJoins: Int = 40,
+    private val floodWindowMs: Long = 10_000,
 ) : LessonController {
     private val lock = Any()
     private var transport: HostTransport? = null
 
     private var intervalSec = 30
+    private var maxStudents = 200
+    private var roomLocked = false
+    private var joinBurst = false
+    private var roomOpenedAt = now()
+
     private fun createRoom() = Room(
         newRoomCode(),
         cooldownMs = intervalSec * 1000L,
@@ -35,8 +47,13 @@ class LessonHost(
     private var room = createRoom()
 
     private val clientToPid = mutableMapOf<String, String>()
+    private val pidToClient = mutableMapOf<String, String>()
     private val connToPid = mutableMapOf<String, String>()
     private val pidToConn = mutableMapOf<String, String>()
+    private val members = mutableMapOf<String, Member>()
+    private val blockedClients = mutableSetOf<String>()
+    private val excluded = mutableSetOf<String>()
+    private val recentJoins = mutableListOf<Long>()
     private val botJobs = mutableListOf<Job>()
 
     private val _state = MutableStateFlow(TeacherState())
@@ -65,16 +82,41 @@ class LessonHost(
         locked(lock) { handleDisconnect(connectionId) }
     }
 
+    private fun activeRealCount() = room.activeParticipantIds.count { !it.startsWith("bot-") }
+
+    private fun recordJoin() {
+        val t = now()
+        recentJoins.add(t)
+        recentJoins.removeAll { it < t - floodWindowMs }
+        if (recentJoins.size >= floodJoins) joinBurst = true
+    }
+
     private fun handleJoin(connectionId: String, msg: ClientMessage.Join): ServerMessage {
-        if (normalizeCode(msg.roomCode) != room.code) return ServerMessage.Rejected("Wrong room code.")
-        val known = if (msg.clientId.isNotEmpty()) clientToPid[msg.clientId] else null
-        val id = connToPid[connectionId] ?: known ?: randomId()
+        if (normalizeCode(msg.roomCode) != room.code) return ServerMessage.Rejected(REJECT_WRONG_CODE)
+        val clientId = msg.clientId
+        if (clientId.isNotEmpty() && clientId in blockedClients) {
+            return ServerMessage.Rejected("You were removed from this room.")
+        }
+        val existing = connToPid[connectionId]
+        val known = if (clientId.isNotEmpty()) clientToPid[clientId] else null
+        if (existing == null && known == null) {
+            if (roomLocked) return ServerMessage.Rejected("This room is locked by the teacher.")
+            if (activeRealCount() >= maxStudents) return ServerMessage.Rejected("This room is full.")
+        }
+        val id = existing ?: known ?: randomId()
         connToPid[connectionId] = id
-        if (msg.clientId.isNotEmpty()) clientToPid[msg.clientId] = id
         pidToConn[id] = connectionId
+        if (clientId.isNotEmpty()) {
+            clientToPid[clientId] = id
+            pidToClient[id] = clientId
+        }
+        val member = members.getOrPut(id) {
+            recordJoin()
+            Member(id, randomNickname(members.values.map { it.nickname }.toSet()), now())
+        }
         room.join(id, now())
         publish()
-        return ServerMessage.Joined(id, room.currentTopic?.name)
+        return ServerMessage.Joined(id, room.currentTopic?.name, member.nickname)
     }
 
     private fun handleSetStatus(connectionId: String, msg: ClientMessage.SetStatus): ServerMessage {
@@ -84,7 +126,10 @@ class LessonHost(
                 publish()
                 ServerMessage.StatusAccepted(r.nextAllowedAtMs - now())
             }
-            is SetStatusResult.TooSoon -> ServerMessage.Rejected("too soon", r.retryAfterMs)
+            is SetStatusResult.TooSoon -> {
+                members[id]?.let { it.rejected += 1 }
+                ServerMessage.Rejected("too soon", r.retryAfterMs)
+            }
             SetStatusResult.NoActiveTopic -> ServerMessage.Rejected("no active topic")
             SetStatusResult.UnknownParticipant -> ServerMessage.Rejected("unknown participant")
         }
@@ -116,12 +161,88 @@ class LessonHost(
         }
     }
 
+    override fun setMaxStudents(count: Int) {
+        locked(lock) {
+            maxStudents = count
+            publish()
+        }
+    }
+
+    override fun setLocked(value: Boolean) {
+        locked(lock) {
+            roomLocked = value
+            if (value) joinBurst = false
+            publish()
+        }
+    }
+
+    override fun dismissAlert() {
+        locked(lock) {
+            joinBurst = false
+            publish()
+        }
+    }
+
+    override fun remove(participantId: String) {
+        locked(lock) { removeLocked(participantId, block = false) }
+    }
+
+    override fun block(participantId: String) {
+        locked(lock) { removeLocked(participantId, block = true) }
+    }
+
+    override fun unblock(participantId: String) {
+        locked(lock) {
+            pidToClient[participantId]?.let { blockedClients -= it }
+            excluded -= participantId
+            publish()
+        }
+    }
+
+    override fun unblockAll() {
+        locked(lock) {
+            blockedClients.clear()
+            excluded.clear()
+            publish()
+        }
+    }
+
+    override fun removeRecentJoins(minutes: Int) {
+        locked(lock) {
+            val cutoff = now() - minutes * 60_000L
+            val ids = members.values.filter { it.joinedAtMs >= cutoff }.map { it.id }
+            ids.forEach { removeLocked(it, block = true) }
+            joinBurst = false
+            publish()
+        }
+    }
+
+    private fun removeLocked(pid: String, block: Boolean) {
+        val conn = pidToConn.remove(pid)
+        if (conn != null) {
+            connToPid.remove(conn)
+            transport?.send(conn, ServerMessage.Removed())
+            transport?.close(conn)
+        }
+        room.leave(pid, now())
+        if (block) {
+            pidToClient[pid]?.let { blockedClients += it }
+            excluded += pid
+        }
+        publish()
+    }
+
     override fun endLesson(): LessonSnapshot {
         cancelBots()
         val snapshot = locked(lock) {
             room.endTopic(now())
             publish()
-            LessonSnapshot(room.topics, room.events, room.participantIds, room.presenceIntervals)
+            LessonSnapshot(
+                topics = room.topics,
+                events = room.events.filter { it.participantId !in excluded },
+                participants = room.participantIds - excluded,
+                presence = room.presenceIntervals.filterKeys { it !in excluded },
+            )
         }
         transport?.broadcast(ServerMessage.RoomClosed())
         return snapshot
@@ -132,8 +253,16 @@ class LessonHost(
         locked(lock) {
             room = createRoom()
             clientToPid.clear()
+            pidToClient.clear()
             connToPid.clear()
             pidToConn.clear()
+            members.clear()
+            blockedClients.clear()
+            excluded.clear()
+            recentJoins.clear()
+            roomLocked = false
+            joinBurst = false
+            roomOpenedAt = now()
             publish()
         }
     }
@@ -187,6 +316,9 @@ class LessonHost(
 
     private fun publish() {
         val active = room.activeParticipantIds
+        val list = active.mapNotNull { members[it] }
+            .sortedBy { it.joinedAtMs }
+            .map { ParticipantInfo(it.id, it.nickname, ((it.joinedAtMs - roomOpenedAt) / 1000).toInt(), it.rejected) }
         _state.value = TeacherState(
             code = room.code,
             topicName = room.currentTopic?.name,
@@ -195,6 +327,11 @@ class LessonHost(
             simulated = active.count { it.startsWith("bot-") },
             intervalSec = intervalSec,
             port = transport?.port ?: 0,
+            maxStudents = maxStudents,
+            roomLocked = roomLocked,
+            joinBurst = joinBurst,
+            participantList = list,
+            blockedList = excluded.mapNotNull { id -> members[id]?.let { BlockedInfo(id, it.nickname) } },
         )
     }
 }

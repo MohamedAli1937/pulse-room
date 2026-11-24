@@ -30,6 +30,7 @@ fun ParticipantScreen(client: PulseClient, onBack: (() -> Unit)? = null, scanner
     var code by remember { mutableStateOf("") }
     var manualHost by remember { mutableStateOf("") }
     var showAdvanced by remember { mutableStateOf(false) }
+    var nickname by remember { mutableStateOf("") }
     var joined by remember { mutableStateOf(false) }
     var connecting by remember { mutableStateOf(false) }
     var topic by remember { mutableStateOf<String?>(null) }
@@ -44,6 +45,7 @@ fun ParticipantScreen(client: PulseClient, onBack: (() -> Unit)? = null, scanner
     fun resetSession() {
         joined = false; connecting = false; topic = null
         current = null; pending = null; waitMs = 0L
+        nickname = ""
     }
 
     fun leave(message: String) {
@@ -62,7 +64,7 @@ fun ParticipantScreen(client: PulseClient, onBack: (() -> Unit)? = null, scanner
                 resetSession()
                 info = when (result) {
                     ConnectResult.SESSION_ENDED -> "Connection to the lesson was lost."
-                    ConnectResult.WRONG_CODE -> "Wrong room code."
+                    ConnectResult.WRONG_CODE -> client.rejectionReason ?: "Wrong room code."
                     ConnectResult.NOT_FOUND -> "No room found for this code. Check that you are on the same Wi-Fi."
                 }
             } catch (e: CancellationException) {
@@ -77,7 +79,10 @@ fun ParticipantScreen(client: PulseClient, onBack: (() -> Unit)? = null, scanner
     LaunchedEffect(client) {
         client.messages.collect { msg ->
             when (msg) {
-                is ServerMessage.Joined -> { joined = true; connecting = false; topic = msg.topicName; info = "" }
+                is ServerMessage.Joined -> {
+                    joined = true; connecting = false; topic = msg.topicName; nickname = msg.nickname; info = ""
+                }
+                is ServerMessage.Removed -> leave("The teacher removed you from the lesson.")
                 is ServerMessage.StatusAccepted -> {
                     current = pending; waitMs = msg.cooldownMs; waitVersion++; info = ""
                 }
@@ -143,6 +148,7 @@ fun ParticipantScreen(client: PulseClient, onBack: (() -> Unit)? = null, scanner
                 if (onBack != null) TextButton(onClick = onBack) { Text("Back") }
             }
         } else {
+            if (nickname.isNotEmpty()) Text("You are: $nickname")
             Text("Topic: ${topic ?: "waiting for the teacher to start"}")
             Text("Your status: ${current?.name ?: "NEUTRAL"}")
             val locked = waitMs > 0
