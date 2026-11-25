@@ -14,7 +14,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            App(scanner = remember { AndroidQrScanner(this@MainActivity) })
+            AndroidRoot(remember { AndroidQrScanner(this@MainActivity) })
         }
     }
 }

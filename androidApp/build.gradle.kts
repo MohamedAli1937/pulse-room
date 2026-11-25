@@ -16,6 +16,11 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 
+    implementation(libs.compose.runtime)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.ui)
+
     implementation(libs.compose.uiToolingPreview)
     implementation(libs.ktor.client.okhttp)
     debugImplementation(libs.compose.uiTooling)

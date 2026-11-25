@@ -3,6 +3,8 @@ package org.medali.pulseroom.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -12,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -65,8 +68,9 @@ private fun TopicLabels(labels: List<Pair<String, Int>>) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ReportScreen(report: LessonSnapshot, onNewLesson: () -> Unit) {
+fun ReportScreen(report: LessonSnapshot, onNewLesson: () -> Unit, onClose: () -> Unit) {
     val now = report.topics.lastOrNull()?.endedAt ?: 0L
     val totalMs = report.topics.sumOf { (it.endedAt ?: now) - it.startedAt }
     val bucketMs = maxOf(1_000L, totalMs / 60)
@@ -123,7 +127,7 @@ fun ReportScreen(report: LessonSnapshot, onNewLesson: () -> Unit) {
 
         Text("Understanding", style = MaterialTheme.typography.titleMedium)
         Text("Based on what students chose to report. Silent students appear as No response.")
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             listOf(Status.GOT_IT to "Got it", Status.UNSURE to "Unsure", Status.LOST to "Lost", Status.NEUTRAL to "No response")
                 .forEach { (s, label) -> Text("■ $label", color = statusColors.getValue(s)) }
         }
@@ -160,6 +164,9 @@ fun ReportScreen(report: LessonSnapshot, onNewLesson: () -> Unit) {
             if (s.durationSec < 60) Text("Short topic: based on very few responses.")
             LinearProgressIndicator(progress = { s.confusionPct / 100f }, modifier = Modifier.fillMaxWidth())
         }
-        Button(onClick = onNewLesson) { Text("Start new lesson") }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onNewLesson) { Text("Start new lesson") }
+            OutlinedButton(onClick = onClose) { Text("Back to home") }
+        }
     }
 }

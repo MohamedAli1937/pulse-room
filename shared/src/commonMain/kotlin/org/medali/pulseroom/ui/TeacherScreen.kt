@@ -4,6 +4,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -44,6 +46,7 @@ private fun ChoiceRow(options: List<Int>, selected: Int, label: (Int) -> String,
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TeacherScreen(server: LessonController, onClose: () -> Unit) {
     val state by server.state.collectAsState()
@@ -55,7 +58,7 @@ fun TeacherScreen(server: LessonController, onClose: () -> Unit) {
 
     val finished = report
     if (finished != null) {
-        ReportScreen(finished, onNewLesson = { server.newLesson(); report = null })
+        ReportScreen(finished, onNewLesson = { server.newLesson(); report = null }, onClose = onClose)
         return
     }
 
@@ -66,9 +69,9 @@ fun TeacherScreen(server: LessonController, onClose: () -> Unit) {
         Modifier.padding(24.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
+        FlowRow(
             horizontalArrangement = Arrangement.spacedBy(24.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Room code", style = MaterialTheme.typography.titleMedium)
@@ -90,13 +93,22 @@ fun TeacherScreen(server: LessonController, onClose: () -> Unit) {
         }
         if (showHelp) {
             val addresses = remember { server.connectionHelp() }
-            Text(
-                "Students on the same Wi-Fi find this room with the code or the QR. " +
-                    "If that fails, they can enter this address under Advanced: " +
-                    (addresses.firstOrNull() ?: "not found")
-            )
-            if (addresses.size > 1) {
-                Text("If it does not work, try: " + addresses.drop(1).joinToString(", "))
+            if (addresses.isEmpty()) {
+                Text(
+                    "This is an online room. Students only need the room code or the QR code " +
+                            "and an internet connection."
+                )
+            } else {
+                Text(
+                    "Students on the same Wi-Fi find this room with the code or the QR. " +
+                            "If that fails, they can enter this address under Advanced: ${addresses.first()}"
+                )
+                if (addresses.size > 1) {
+                    Text("If it does not work, try: " + addresses.drop(1).joinToString(", "))
+                }
+                if (state.connectionStatus.any { it.startsWith("Online") }) {
+                    Text("Students elsewhere join online with just the code.")
+                }
             }
         }
 
@@ -119,6 +131,7 @@ fun TeacherScreen(server: LessonController, onClose: () -> Unit) {
             OutlinedTextField(
                 topicInput, { topicInput = it },
                 label = { Text(if (hasTopic) "Next topic" else "First topic") },
+                modifier = Modifier.weight(1f),
             )
             Button(
                 enabled = topicInput.isNotBlank(),
@@ -159,18 +172,15 @@ fun TeacherScreen(server: LessonController, onClose: () -> Unit) {
                     "Remove lets a student rejoin. Block also bars that device and leaves its answers out of the report. You can unblock later."
             )
             state.participantList.forEach { p ->
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(p.nickname, Modifier.weight(1f))
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        "joined ${formatDuration(p.joinedSec)}" +
-                            if (p.rejectedRequests > 0) ", ${p.rejectedRequests} rejected" else ""
+                        p.nickname + " (joined ${formatDuration(p.joinedSec)}" +
+                            (if (p.rejectedRequests > 0) ", ${p.rejectedRequests} rejected" else "") + ")"
                     )
-                    OutlinedButton(onClick = { server.remove(p.id) }) { Text("Remove") }
-                    OutlinedButton(onClick = { server.block(p.id) }) { Text("Block") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { server.remove(p.id) }) { Text("Remove") }
+                        OutlinedButton(onClick = { server.block(p.id) }) { Text("Block") }
+                    }
                 }
             }
             OutlinedButton(
