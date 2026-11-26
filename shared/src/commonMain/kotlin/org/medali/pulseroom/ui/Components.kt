@@ -1,0 +1,230 @@
+package org.medali.pulseroom.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import engine.Status
+
+@Composable
+fun Centered(maxWidth: Dp, content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.widthIn(max = maxWidth).fillMaxWidth()) { content() }
+    }
+}
+
+@Composable
+fun PulseCard(title: String? = null, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (title != null) {
+                Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+fun CollapsibleCard(title: String, initiallyOpen: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    var open by remember { mutableStateOf(initiallyOpen) }
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            Row(
+                Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    title, Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(if (open) "−" else "+", style = MaterialTheme.typography.titleMedium)
+            }
+            if (open) {
+                Column(Modifier.padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
+            }
+        }
+    }
+}
+
+@Composable
+fun PulseLogo(logoSize: Dp = 28.dp) {
+    val bg = MaterialTheme.colorScheme.primary
+    Canvas(Modifier.size(logoSize)) {
+        val w = this.size.width
+        val h = this.size.height
+        drawRoundRect(bg, cornerRadius = CornerRadius(w * 0.28f))
+        val p = Path().apply {
+            moveTo(w * 0.15f, h * 0.55f); lineTo(w * 0.35f, h * 0.55f); lineTo(w * 0.45f, h * 0.25f)
+            lineTo(w * 0.58f, h * 0.78f); lineTo(w * 0.68f, h * 0.55f); lineTo(w * 0.85f, h * 0.55f)
+        }
+        drawPath(p, Color.White, style = Stroke(width = w * 0.09f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+}
+
+@Composable
+fun GearIcon(tint: Color, iconSize: Dp = 22.dp) {
+    Canvas(Modifier.size(iconSize)) {
+        val c = center
+        val r = this.size.minDimension / 2
+        repeat(8) { i ->
+            rotate(degrees = i * 45f, pivot = c) {
+                drawRoundRect(
+                    tint,
+                    topLeft = Offset(c.x - r * 0.12f, c.y - r),
+                    size = Size(r * 0.24f, r * 0.34f),
+                    cornerRadius = CornerRadius(r * 0.05f),
+                )
+            }
+        }
+        drawCircle(tint, radius = r * 0.66f, style = Stroke(width = r * 0.22f))
+    }
+}
+
+@Composable
+fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(50)
+    Box(
+        Modifier.clip(shape)
+            .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun <T> ChoiceChips(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { o -> Chip(label(o), o == selected) { onSelect(o) } }
+    }
+}
+
+@Composable
+fun Pill(text: String, color: Color) {
+    Box(
+        Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.16f))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    ) {
+        Text(text, color = color, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+fun InfoBanner(text: String, error: Boolean = true) {
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = if (error) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
+    ) {
+        Text(
+            text, Modifier.padding(12.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (error) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+        )
+    }
+}
+
+@Composable
+fun MoodBar(counts: Map<Status, Int>, modifier: Modifier = Modifier, height: Dp = 18.dp) {
+    val palette = LocalStatusPalette.current
+    val total = counts.values.sum()
+    Row(
+        modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        if (total > 0) {
+            listOf(Status.GOT_IT, Status.UNSURE, Status.LOST, Status.NEUTRAL).forEach { s ->
+                val n = counts[s] ?: 0
+                if (n > 0) Box(Modifier.weight(n.toFloat()).fillMaxHeight().background(palette.of(s)))
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun StatusLegend(counts: Map<Status, Int>? = null) {
+    val palette = LocalStatusPalette.current
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        listOf(
+            Status.GOT_IT to "Got it", Status.UNSURE to "Unsure",
+            Status.LOST to "Lost", Status.NEUTRAL to "No response",
+        ).forEach { (s, label) ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.size(10.dp).clip(CircleShape).background(palette.of(s)))
+                Text(label + (counts?.let { " ${it[s] ?: 0}" } ?: ""), style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+}
+
+@Composable
+fun KpiTile(value: String, label: String, modifier: Modifier = Modifier, highlight: Boolean = false) {
+    Surface(
+        modifier,
+        shape = MaterialTheme.shapes.medium,
+        color = if (highlight) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+fun DonutPercent(percent: Int, color: Color, modifier: Modifier = Modifier, diameter: Dp = 84.dp) {
+    val track = MaterialTheme.colorScheme.surfaceVariant
+    Box(modifier.size(diameter), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = this.size.minDimension * 0.14f
+            val inset = stroke / 2
+            val arc = Size(this.size.width - stroke, this.size.height - stroke)
+            drawArc(track, 0f, 360f, false, Offset(inset, inset), arc, style = Stroke(stroke))
+            drawArc(
+                color, -90f, 360f * percent.coerceIn(0, 100) / 100f, false,
+                Offset(inset, inset), arc, style = Stroke(stroke, cap = StrokeCap.Round),
+            )
+        }
+        Text("$percent%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    }
+}

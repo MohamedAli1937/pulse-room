@@ -31,6 +31,7 @@ compose.desktop {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "org.medali.pulseroom"
             packageVersion = "1.0.0"
+            modules("java.prefs")
         }
     }
 }

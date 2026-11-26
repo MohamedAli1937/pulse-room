@@ -2,25 +2,31 @@ package org.medali.pulseroom
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.tooling.preview.Preview
+import engine.DEFAULT_RELAY_URL
+import engine.OnlineSession
+import org.medali.pulseroom.ui.PlatformServices
+import org.medali.pulseroom.ui.PulseApp
+import org.medali.pulseroom.ui.RoomOption
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-
-        setContent {
-            AndroidRoot(remember { AndroidQrScanner(this@MainActivity) })
-        }
+        val services = PlatformServices(
+            roomOptions = listOf(
+                RoomOption("online", "Create online room", "Students join with the code, from anywhere."),
+            ),
+            createSession = { OnlineSession(DEFAULT_RELAY_URL).also { it.start() } },
+            scanner = AndroidQrScanner(this),
+            settingsStore = AndroidSettingsStore(this),
+            teachingEffects = { onBack ->
+                KeepScreenOn()
+                BackHandler { onBack() }
+            },
+        )
+        setContent { PulseApp(services) }
     }
-}
-
-@Preview
-@Composable
-fun AppAndroidPreview() {
-    App()
 }
