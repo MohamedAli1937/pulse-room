@@ -27,37 +27,34 @@ import engine.Bucket
 import engine.Level
 import engine.LessonSnapshot
 import engine.Status
-import engine.buildTimeline
+import engine.exportBaseName
+import engine.formatDate
 import engine.formatDuration
-import engine.lessonStats
-import kotlin.math.roundToInt
+import engine.formatTime
+import engine.reportData
+import engine.reportToHtml
+import engine.reportToMarkdown
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ReportScreen(report: LessonSnapshot, onNewLesson: () -> Unit, onClose: () -> Unit) {
-    val now = report.topics.lastOrNull()?.endedAt ?: 0L
-    val totalMs = report.topics.sumOf { (it.endedAt ?: now) - it.startedAt }
-    val bucketMs = maxOf(1_000L, totalMs / 60)
-    val timelines = remember(report) {
-        report.topics.map { buildTimeline(it, report.participants, report.events, now, bucketMs, report.presence) }
-    }
-    val stats = remember(report) {
-        lessonStats(report.topics, report.participants, report.events, report.presence, now, bucketMs)
-    }
+fun ReportScreen(
+    report: LessonSnapshot,
+    onNewLesson: (() -> Unit)?,
+    onClose: () -> Unit,
+    closeLabel: String = "Back to home",
+) {
+    val data = remember(report) { reportData(report) }
+    val stats = data.stats
+    val timelines = data.timelines
+    val overallConfusion = data.overallConfusion
+    val recoveryPct = data.recoveryPct
     val palette = LocalStatusPalette.current
     val accent = MaterialTheme.colorScheme.primary
     val all = timelines.flatten()
     val sizes = timelines.map { it.size }
     val a = stats.attendance
-    val simulated = report.participants.count { it.startsWith("bot-") }
-
-    val cells = all.sumOf { it.counts.values.sum() }
-    val neutral = all.sumOf { it.counts[Status.NEUTRAL] ?: 0 }
-    val confusedCells = all.sumOf { (it.counts[Status.LOST] ?: 0) + (it.counts[Status.UNSURE] ?: 0) }
-    val overallConfusion = if (cells - neutral <= 0) 0 else confusedCells * 100 / (cells - neutral)
-    val everLost = stats.topics.sumOf { it.everLost }
-    val recovered = stats.topics.sumOf { it.recovered }
-    val recoveryPct = if (everLost == 0) null else recovered * 100 / everLost
+    val exporter = LocalReportExporter.current
+    var exportMessage by remember { mutableStateOf<String?>(null) }
 
     val hardest = stats.hardest
     val hardestIndex = stats.topics.indexOfFirst { it.topicId == hardest?.topicId }.takeIf { it >= 0 }
@@ -78,9 +75,16 @@ fun ReportScreen(report: LessonSnapshot, onNewLesson: () -> Unit, onClose: () ->
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Lesson report", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    if (simulated > 0) Pill("Demo: $simulated simulated", palette.unsure)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(report.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        if (report.demo) Pill("Demo data", palette.unsure)
+                    }
+                    Text(
+                        "${formatDate(report.startedAtMs)} · ${formatTime(report.startedAtMs)}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
 
                 FlowRow(
@@ -186,9 +190,25 @@ fun ReportScreen(report: LessonSnapshot, onNewLesson: () -> Unit, onClose: () ->
                     }
                 }
 
+                if (exporter != null) {
+                    PulseCard("Export") {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = {
+                                exportMessage = exporter.exportMarkdown(exportBaseName(report) + ".md", reportToMarkdown(report))
+                            }) { Text("Markdown") }
+                            Button(onClick = {
+                                exportMessage = exporter.exportHtml(exportBaseName(report) + ".html", reportToHtml(report))
+                            }) { Text("PDF / Print") }
+                        }
+                        exportMessage?.let {
+                            Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onNewLesson) { Text("Start new lesson") }
-                    OutlinedButton(onClick = onClose) { Text("Back to home") }
+                    onNewLesson?.let { Button(onClick = it) { Text("Start new lesson") } }
+                    OutlinedButton(onClick = onClose) { Text(closeLabel) }
                 }
             }
         }

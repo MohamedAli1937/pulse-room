@@ -8,6 +8,7 @@ enum class Status { NEUTRAL, GOT_IT, UNSURE, LOST }
 @Serializable
 data class Topic(val id: String, val name: String, val startedAt: Long, val endedAt: Long?)
 
+@Serializable
 data class StatusEvent(
     val participantId: String,
     val topicId: String,

@@ -1,5 +1,8 @@
 package engine
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class Interval(val from: Long, val to: Long? = null)
 
 fun List<Interval>.isPresentAt(at: Long): Boolean =

@@ -13,23 +13,23 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import engine.LessonController
-import engine.LessonSnapshot
 import engine.TeacherState
 import engine.formatCode
 import engine.formatDuration
 import io.github.alexzhirkevich.qrose.rememberQrCodePainter
 
 @Composable
-fun TeacherScreen(server: LessonController, onClose: () -> Unit) {
+fun TeacherScreen(server: LessonController, onClose: () -> Unit, onNewLesson: (() -> Unit)?) {
     val state by server.state.collectAsState()
-    var report by remember { mutableStateOf<LessonSnapshot?>(null) }
 
-    val finished = report
-    if (finished != null) {
-        ReportScreen(finished, onNewLesson = { server.newLesson(); report = null }, onClose = onClose)
-        return
+    if (state.ended) {
+        val snapshot = remember { server.lastSnapshot() }
+        if (snapshot != null) {
+            ReportScreen(snapshot, onNewLesson = onNewLesson, onClose = onClose)
+            return
+        }
     }
-    val onEnd = { report = server.endLesson() }
+    val onEnd = { server.endLesson(); Unit }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth > 860.dp
@@ -38,6 +38,7 @@ fun TeacherScreen(server: LessonController, onClose: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (state.joinBurst) BurstWarning(server)
+            if (server.isDemo) DemoGuide(state, server)
             if (wide) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -49,7 +50,6 @@ fun TeacherScreen(server: LessonController, onClose: () -> Unit) {
                         RoomCard(state, server)
                         ParticipantsCard(state, server)
                         HelpCard(server)
-                        DemoCard(server)
                     }
                 }
             } else {
@@ -59,7 +59,6 @@ fun TeacherScreen(server: LessonController, onClose: () -> Unit) {
                 RoomCard(state, server)
                 ParticipantsCard(state, server)
                 HelpCard(server)
-                DemoCard(server)
             }
         }
     }
@@ -68,13 +67,13 @@ fun TeacherScreen(server: LessonController, onClose: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun JoinCard(state: TeacherState, server: LessonController) {
-    val real = state.participants - state.simulated
     PulseCard {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(state.lessonName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text("Room code", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(formatCode(state.code), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-                Text("$real students" + if (state.simulated > 0) " (+${state.simulated} simulated)" else "")
+                Text("${state.participants} students")
                 state.connectionStatus.forEach {
                     Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -142,7 +141,7 @@ private fun RoomCard(state: TeacherState, server: LessonController) {
 @Composable
 private fun ParticipantsCard(state: TeacherState, server: LessonController) {
     var confirmRecent by remember { mutableStateOf(false) }
-    val real = state.participants - state.simulated
+    val real = state.participants
     CollapsibleCard("Participants ($real)") {
         Text(
             "Random nicknames. Statuses are never shown here, so students can answer honestly.",
@@ -200,13 +199,6 @@ private fun HelpCard(server: LessonController) {
 }
 
 @Composable
-private fun DemoCard(server: LessonController) {
-    CollapsibleCard("Demo (testing)") {
-        OutlinedButton(onClick = { server.addBots(20) }) { Text("Add 20 simulated students") }
-    }
-}
-
-@Composable
 private fun BurstWarning(server: LessonController) {
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.errorContainer) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -218,6 +210,35 @@ private fun BurstWarning(server: LessonController) {
                 Button(onClick = { server.setLocked(true) }) { Text("Lock room") }
                 OutlinedButton(onClick = { server.dismissAlert() }) { Text("Dismiss") }
             }
+        }
+    }
+}
+
+@Composable
+private fun DemoGuide(state: TeacherState, server: LessonController) {
+    val step = when {
+        state.participants == 0 -> 1
+        state.topicsStarted == 0 -> 2
+        else -> 3
+    }
+    PulseCard("Demo: how it works") {
+        Text(
+            "Simulated students are joining. Nothing here is real, and nothing is saved.",
+            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        listOf(
+            "Students join with the code or the QR code",
+            "Start a topic and watch the mood bar",
+            "End the lesson to see the report",
+        ).forEachIndexed { i, text ->
+            val current = step == i + 1
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Pill("${i + 1}", if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(text, fontWeight = if (current) FontWeight.Bold else FontWeight.Normal)
+            }
+        }
+        if (state.topicsStarted == 0) {
+            Button(onClick = { server.startAutoplay() }) { Text("Play a full lesson automatically") }
         }
     }
 }

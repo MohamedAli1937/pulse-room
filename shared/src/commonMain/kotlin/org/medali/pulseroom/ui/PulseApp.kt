@@ -13,9 +13,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import engine.DemoSession
+import engine.LessonRecord
+import engine.LessonRepository
 import engine.PulseClient
 import engine.QrScanner
+import engine.ReportExporter
 import engine.TeacherSession
+import engine.randomId
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.websocket.WebSockets
@@ -25,14 +30,22 @@ data class RoomOption(val id: String, val label: String, val hint: String)
 class PlatformServices(
     val roomOptions: List<RoomOption>,
     val createSession: (RoomOption) -> TeacherSession,
+    val repository: LessonRepository,
     val scanner: QrScanner? = null,
+    val exporter: ReportExporter? = null,
     val settingsStore: SettingsStore = MemorySettingsStore(),
     val teachingEffects: @Composable (onBack: () -> Unit) -> Unit = {},
 )
 
+val LocalReportExporter = staticCompositionLocalOf<ReportExporter?> { null }
+
 private sealed interface Screen {
     data object Home : Screen
-    data class Teacher(val option: RoomOption) : Screen
+    data class Setup(val option: RoomOption) : Screen
+    data class Teacher(val option: RoomOption, val name: String) : Screen
+    data object Demo : Screen
+    data object History : Screen
+    data class Past(val record: LessonRecord) : Screen
     data object Student : Screen
 }
 
@@ -43,29 +56,62 @@ fun PulseApp(services: PlatformServices) {
     var settingsOpen by remember { mutableStateOf(false) }
 
     PulseTheme(settings) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.fillMaxSize().safeContentPadding()) {
-                AppBar(onSettings = { settingsOpen = true })
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    when (val s = screen) {
-                        Screen.Home -> HomeScreen(
-                            options = services.roomOptions,
-                            onCreate = { screen = Screen.Teacher(it) },
-                            onJoin = { screen = Screen.Student },
-                        )
-                        is Screen.Teacher -> TeacherHost(services, s.option, onExit = { screen = Screen.Home })
-                        Screen.Student -> StudentRoute(services.scanner, onBack = { screen = Screen.Home })
-                    }
-                    if (settingsOpen) {
-                        Surface(
-                            Modifier.fillMaxSize().pointerInput(Unit) {},
-                            color = MaterialTheme.colorScheme.background,
-                        ) {
-                            SettingsScreen(
-                                settings,
-                                onChange = { settings = it; saveSettings(services.settingsStore, it) },
-                                onClose = { settingsOpen = false },
+        CompositionLocalProvider(LocalReportExporter provides services.exporter) {
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                Column(Modifier.fillMaxSize().safeContentPadding()) {
+                    AppBar(onSettings = { settingsOpen = true })
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        when (val s = screen) {
+                            Screen.Home -> HomeScreen(
+                                options = services.roomOptions,
+                                onCreate = { screen = Screen.Setup(it) },
+                                onJoin = { screen = Screen.Student },
+                                onHistory = { screen = Screen.History },
+                                onDemo = { screen = Screen.Demo },
                             )
+                            is Screen.Setup -> SetupScreen(
+                                recentNames = remember { services.repository.recentNames() },
+                                onStart = { name -> screen = Screen.Teacher(s.option, name) },
+                                onBack = { screen = Screen.Home },
+                            )
+                            is Screen.Teacher -> TeacherHost(
+                                repository = services.repository,
+                                services = services,
+                                lessonName = s.name,
+                                create = { services.createSession(s.option) },
+                                onExit = { screen = Screen.Home },
+                                onNewLesson = { screen = Screen.Setup(s.option) },
+                            )
+                            Screen.Demo -> TeacherHost(
+                                repository = services.repository,
+                                services = services,
+                                lessonName = "Demo lesson",
+                                create = { DemoSession() },
+                                onExit = { screen = Screen.Home },
+                                onNewLesson = null,
+                            )
+                            Screen.History -> HistoryScreen(
+                                services.repository,
+                                onOpen = { screen = Screen.Past(it) },
+                                onBack = { screen = Screen.Home },
+                            )
+                            is Screen.Past -> ReportScreen(
+                                s.record.snapshot, onNewLesson = null,
+                                onClose = { screen = Screen.History }, closeLabel = "Back",
+                            )
+                            Screen.Student -> StudentRoute(services.scanner, onBack = { screen = Screen.Home })
+                        }
+                        if (settingsOpen) {
+                            Surface(
+                                Modifier.fillMaxSize().pointerInput(Unit) {},
+                                color = MaterialTheme.colorScheme.background,
+                            ) {
+                                SettingsScreen(
+                                    settings,
+                                    onChange = { settings = it; saveSettings(services.settingsStore, it) },
+                                    onClose = { settingsOpen = false },
+                                )
+                            }
                         }
                     }
                 }
@@ -95,7 +141,13 @@ private fun AppBar(onSettings: () -> Unit) {
 }
 
 @Composable
-private fun HomeScreen(options: List<RoomOption>, onCreate: (RoomOption) -> Unit, onJoin: () -> Unit) {
+private fun HomeScreen(
+    options: List<RoomOption>,
+    onCreate: (RoomOption) -> Unit,
+    onJoin: () -> Unit,
+    onHistory: () -> Unit,
+    onDemo: () -> Unit,
+) {
     Centered(480.dp) {
         Column(
             Modifier.fillMaxSize().padding(24.dp),
@@ -105,10 +157,7 @@ private fun HomeScreen(options: List<RoomOption>, onCreate: (RoomOption) -> Unit
             PulseLogo(72.dp)
             Spacer(Modifier.height(12.dp))
             Text("Pulse Room", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-            Text(
-                "See how your class is following, live.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Text("See how your class is following, live.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(28.dp))
             options.forEach { o ->
                 Button(onClick = { onCreate(o) }, Modifier.fillMaxWidth().height(52.dp)) { Text(o.label) }
@@ -119,6 +168,11 @@ private fun HomeScreen(options: List<RoomOption>, onCreate: (RoomOption) -> Unit
                 )
             }
             OutlinedButton(onClick = onJoin, Modifier.fillMaxWidth().height(52.dp)) { Text("Join a room") }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onHistory) { Text("Past lessons") }
+                TextButton(onClick = onDemo) { Text("Try the demo") }
+            }
         }
     }
 }
@@ -135,8 +189,15 @@ private fun StudentRoute(scanner: QrScanner?, onBack: () -> Unit) {
 }
 
 @Composable
-private fun TeacherHost(services: PlatformServices, option: RoomOption, onExit: () -> Unit) {
-    val result = remember { runCatching { services.createSession(option) } }
+private fun TeacherHost(
+    repository: LessonRepository,
+    services: PlatformServices,
+    lessonName: String,
+    create: () -> TeacherSession,
+    onExit: () -> Unit,
+    onNewLesson: (() -> Unit)?,
+) {
+    val result = remember { runCatching { create().also { it.host.setLessonName(lessonName) } } }
     val session = result.getOrNull()
     if (session == null) {
         Centered(600.dp) {
@@ -153,15 +214,38 @@ private fun TeacherHost(services: PlatformServices, option: RoomOption, onExit: 
         return
     }
     DisposableEffect(session) { onDispose { session.stop() } }
+
+    val state by session.host.state.collectAsState()
+    var saved by remember { mutableStateOf(false) }
     var confirmExit by remember { mutableStateOf(false) }
+
+    fun persist() {
+        if (saved || session.host.isDemo) return
+        val snap = session.host.lastSnapshot() ?: return
+        repository.save(LessonRecord(randomId(), snap))
+        saved = true
+    }
+    LaunchedEffect(state.ended) { if (state.ended) persist() }
+
     services.teachingEffects { confirmExit = true }
-    TeacherScreen(session.host, onClose = { confirmExit = true })
+    TeacherScreen(session.host, onClose = { confirmExit = true }, onNewLesson = onNewLesson)
     if (confirmExit) {
         AlertDialog(
             onDismissRequest = { confirmExit = false },
-            title = { Text("Close the room?") },
-            text = { Text("Students will be disconnected.") },
-            confirmButton = { TextButton(onClick = onExit) { Text("Close room") } },
+            title = { Text(if (state.ended) "Back to home?" else "Close the room?") },
+            text = {
+                Text(
+                    if (state.ended) "The lesson is saved in Past lessons."
+                    else "Students will be disconnected. A lesson with topics is saved automatically."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (!state.ended && state.topicsStarted > 0 && !session.host.isDemo) session.host.endLesson()
+                    persist()
+                    onExit()
+                }) { Text(if (state.ended) "Home" else "Close room") }
+            },
             dismissButton = { TextButton(onClick = { confirmExit = false }) { Text("Keep teaching") } },
         )
     }

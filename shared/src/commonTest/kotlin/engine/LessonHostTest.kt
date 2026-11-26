@@ -214,4 +214,28 @@ class LessonHostTest {
         join(host, transport, "c10", "d1")
         assertEquals(1, host.state.value.participants)
     }
+
+    @Test
+    fun lessonNameAndEndedStateAreReported() {
+        val (host, transport) = newHost()
+        host.setLessonName("  Math-GL3/1 ")
+        join(host, transport, "c1", "d1")
+        host.startTopic("Fractions")
+        assertEquals(1, host.state.value.topicsStarted)
+        assertEquals(false, host.state.value.ended)
+
+        val snapshot = host.endLesson()
+        assertEquals("Math-GL3/1", snapshot.name)
+        assertTrue(host.state.value.ended)
+        assertEquals(snapshot, host.lastSnapshot())
+    }
+
+    @Test
+    fun endedLessonRejectsNewJoins() {
+        val (host, transport) = newHost()
+        host.startTopic("A")
+        host.endLesson()
+        host.onMessage("c1", ClientMessage.Join(host.state.value.code, "d1"))
+        assertTrue(lastReply(transport, "c1") is ServerMessage.Rejected)
+    }
 }
