@@ -40,6 +40,9 @@ data class UiSettings(
     val colorBlindSafe: Boolean = false,
 )
 
+val LocalUiSettings = staticCompositionLocalOf { UiSettings() }
+
+/** Platforms provide a real implementation so settings survive restarts. */
 interface SettingsStore {
     fun get(key: String): String?
     fun put(key: String, value: String)
@@ -145,6 +148,7 @@ fun PulseTheme(settings: UiSettings, content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalDensity provides Density(density.density, density.fontScale * settings.textScale.factor),
         LocalStatusPalette provides statusPalette(dark, settings.colorBlindSafe),
+        LocalUiSettings provides settings,
     ) {
         MaterialTheme(colorScheme = scheme(settings.accent.color, dark), shapes = pulseShapes, content = content)
     }

@@ -190,6 +190,8 @@ fun ReportScreen(
                     }
                 }
 
+                QuickAnswersCard(stats)
+
                 if (exporter != null) {
                     PulseCard("Export") {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
