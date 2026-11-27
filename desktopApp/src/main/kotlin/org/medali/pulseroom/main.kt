@@ -23,8 +23,8 @@ fun main() = application {
     val services = remember {
         PlatformServices(
             roomOptions = listOf(
-                RoomOption("local", "Create classroom room", "Students join on the same Wi-Fi."),
-                RoomOption("hybrid", "Create room + online students", "Students can also join from anywhere."),
+                RoomOption("local", "Create a local room", "Connect students on the same Wi-Fi."),
+                RoomOption("hybrid", "Create an online room", "Connect students from anywhere."),
             ),
             createSession = { option ->
                 val relayUrl = if (option.id == "hybrid") System.getenv("PULSE_RELAY_URL") ?: DEFAULT_RELAY_URL else null

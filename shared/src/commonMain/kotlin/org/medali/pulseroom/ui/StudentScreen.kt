@@ -1,5 +1,6 @@
 package org.medali.pulseroom.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -135,9 +136,9 @@ fun StudentScreen(client: PulseClient, scanner: QrScanner?, onBack: () -> Unit) 
         }
     }
 
-    Centered(560.dp) {
+    Centered(520.dp) {
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (!joined) {
@@ -147,23 +148,27 @@ fun StudentScreen(client: PulseClient, scanner: QrScanner?, onBack: () -> Unit) 
                         { code = it.uppercase().filter { c -> c.isLetterOrDigit() || c == '-' }.take(9) },
                         Modifier.fillMaxWidth(),
                         singleLine = true,
+                        shape = MaterialTheme.shapes.small,
                         textStyle = MaterialTheme.typography.titleLarge,
                         label = { Text("Room code") },
                     )
                     if (showAdvanced) {
                         OutlinedTextField(
                             manualHost, { manualHost = it }, Modifier.fillMaxWidth(), singleLine = true,
+                            shape = MaterialTheme.shapes.small,
                             label = { Text("Teacher address (optional)") },
                         )
                         OutlinedTextField(
                             relayUrl, { relayUrl = it }, Modifier.fillMaxWidth(), singleLine = true,
+                            shape = MaterialTheme.shapes.small,
                             label = { Text("Online relay address (optional)") },
                         )
                     }
                     Button(
                         enabled = isValidCode(normalizeCode(code)) && !connecting,
                         onClick = { startJoin(code) },
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                        shape = MaterialTheme.shapes.small,
                     ) { Text(if (connecting) "Searching..." else "Join") }
                     if (scanner != null) {
                         OutlinedButton(
@@ -179,41 +184,46 @@ fun StudentScreen(client: PulseClient, scanner: QrScanner?, onBack: () -> Unit) 
                                     }
                                 }
                             },
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            modifier = Modifier.fillMaxWidth().height(46.dp),
+                            shape = MaterialTheme.shapes.small,
                         ) { Text("Scan QR code") }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { showAdvanced = !showAdvanced }) { Text("Advanced") }
-                        TextButton(onClick = onBack) { Text("Back") }
+                        TextButton(onClick = { showAdvanced = !showAdvanced }, shape = MaterialTheme.shapes.small) { Text("Advanced") }
+                        TextButton(onClick = onBack, shape = MaterialTheme.shapes.small) { Text("Back") }
                     }
                 }
             } else {
                 Surface(
                     Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.8f)),
                 ) {
                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             "Topic", style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
                             topic ?: "Waiting for the teacher to start",
                             style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                         if (nickname.isNotEmpty()) {
                             Text(
                                 "You are $nickname", style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
                 }
                 val locked = waitMs > 0
                 val progress = if (waitTotal > 0) 1f - waitMs.toFloat() / waitTotal else 1f
-                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
+                )
                 Text(
                     if (locked) "Next change in ${(waitMs + 999) / 1000}s" else "How are you following this topic?",
                     style = MaterialTheme.typography.labelLarge,
@@ -230,7 +240,11 @@ fun StudentScreen(client: PulseClient, scanner: QrScanner?, onBack: () -> Unit) 
                         scope.launch { client.setStatus(s) }
                     }
                 }
-                OutlinedButton(onClick = { leave("") }, Modifier.fillMaxWidth()) { Text("Leave room") }
+                OutlinedButton(
+                    onClick = { leave("") },
+                    Modifier.fillMaxWidth().height(46.dp),
+                    shape = MaterialTheme.shapes.small,
+                ) { Text("Leave room") }
             }
             if (reconnecting) InfoBanner("Reconnecting...", error = false)
             if (info.isNotEmpty()) InfoBanner(info)
@@ -240,18 +254,18 @@ fun StudentScreen(client: PulseClient, scanner: QrScanner?, onBack: () -> Unit) 
 
 @Composable
 private fun StatusButton(label: String, color: Color, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(20.dp)
-    val content = if (color.luminance() > 0.55f) Color(0xFF111827) else Color.White
+    val shape = RoundedCornerShape(12.dp)
+    val content = if (color.luminance() > 0.55f) Color(0xFF191919) else Color.White
     Box(
-        Modifier.fillMaxWidth().height(84.dp).clip(shape)
+        Modifier.fillMaxWidth().height(76.dp).clip(shape)
             .background(color.copy(alpha = if (enabled || selected) 1f else 0.35f))
-            .then(if (selected) Modifier.border(4.dp, MaterialTheme.colorScheme.onSurface, shape) else Modifier)
+            .then(if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, shape) else Modifier)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             label + if (selected) "  ✓" else "",
-            style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = content,
+            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = content,
         )
     }
 }

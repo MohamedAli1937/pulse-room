@@ -7,7 +7,6 @@ enum class QuickQuestion(val label: String) {
     NEXT("What should I change next time?"),
 }
 
-/** Answers that need no internet and no AI: they only rephrase the report's numbers. */
 object LocalCoach {
     fun quickAnswer(q: QuickQuestion, s: LessonStats): String = when (q) {
         QuickQuestion.HARDEST -> {

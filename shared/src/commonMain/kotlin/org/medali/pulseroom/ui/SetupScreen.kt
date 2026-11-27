@@ -12,15 +12,16 @@ import engine.formatDate
 @Composable
 fun SetupScreen(recentNames: List<String>, onStart: (String) -> Unit, onBack: () -> Unit) {
     var name by remember { mutableStateOf("") }
-    Centered(560.dp) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Centered(520.dp) {
+        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             PulseCard("Name your lesson") {
                 OutlinedTextField(
                     name, { name = it.take(60) }, Modifier.fillMaxWidth(), singleLine = true,
+                    shape = MaterialTheme.shapes.small,
                     label = { Text("Lesson name") },
                 )
                 if (recentNames.isNotEmpty()) {
-                    Text("Recent", style = MaterialTheme.typography.labelMedium)
+                    Text("Recent", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         recentNames.forEach { n -> Chip(n, name == n) { name = n } }
                     }
@@ -33,9 +34,10 @@ fun SetupScreen(recentNames: List<String>, onStart: (String) -> Unit, onBack: ()
                 Button(
                     enabled = name.isNotBlank(),
                     onClick = { onStart(name.trim()) },
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                    shape = MaterialTheme.shapes.small,
                 ) { Text("Start room") }
-                TextButton(onClick = onBack) { Text("Back") }
+                TextButton(onClick = onBack, shape = MaterialTheme.shapes.small) { Text("Back") }
             }
         }
     }

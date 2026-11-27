@@ -154,8 +154,6 @@ class LessonHost(
         }
     }
 
-    // ---- called by the teacher's screen ----
-
     override fun setLessonName(name: String) {
         locked(lock) {
             lessonName = name.trim()

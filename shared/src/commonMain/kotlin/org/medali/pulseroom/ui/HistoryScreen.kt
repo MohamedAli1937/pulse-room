@@ -27,20 +27,24 @@ fun HistoryScreen(repo: LessonRepository, onOpen: (LessonRecord) -> Unit, onBack
 
     Centered(720.dp) {
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Past lessons", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                TextButton(onClick = onBack) { Text("Back") }
+                TextButton(onClick = onBack, shape = MaterialTheme.shapes.small) { Text("Back") }
             }
             if (summaries.isEmpty()) {
                 PulseCard {
-                    Text("No lessons yet. A lesson is saved when you end it, or when you close the room after starting a topic.")
+                    Text(
+                        "No lessons yet. A lesson is saved when you end it, or when you close the room after starting a topic.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             } else {
                 OutlinedTextField(
                     query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
+                    shape = MaterialTheme.shapes.small,
                     label = { Text("Search by name") },
                 )
             }
@@ -49,21 +53,23 @@ fun HistoryScreen(repo: LessonRepository, onOpen: (LessonRecord) -> Unit, onBack
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(
                             Modifier.weight(1f).clickable { repo.load(s.id)?.let(onOpen) },
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Text(
                                 "${formatDate(s.startedAtMs)} · ${formatTime(s.startedAtMs)}",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            Text(s.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(s.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text(
                                 "${s.topics} topics · ${s.students} students · ${formatDuration(s.durationSec)}",
                                 style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         TextButton(
                             onClick = { toDelete = s },
+                            shape = MaterialTheme.shapes.small,
                             colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                         ) { Text("Delete") }
                     }

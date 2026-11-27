@@ -43,11 +43,16 @@ fun PulseCard(title: String? = null, modifier: Modifier = Modifier, content: @Co
         modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.8f)),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (title != null) {
-                Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             content()
         }
@@ -61,22 +66,31 @@ fun CollapsibleCard(title: String, initiallyOpen: Boolean = false, content: @Com
         Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.8f)),
     ) {
-        Column(Modifier.padding(horizontal = 16.dp)) {
+        Column {
             Row(
-                Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 14.dp),
+                Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 20.dp, vertical = 15.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     title, Modifier.weight(1f),
                     style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text(if (open) "−" else "+", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (open) "−" else "+",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             if (open) {
-                Column(Modifier.padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+                Column(
+                    Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) { content() }
             }
         }
     }
@@ -117,18 +131,25 @@ fun GearIcon(tint: Color, iconSize: Dp = 22.dp) {
 
 @Composable
 fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(50)
-    Box(
-        Modifier.clip(shape)
-            .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+    val shape = MaterialTheme.shapes.small
+    val primary = MaterialTheme.colorScheme.primary
+    Surface(
+        shape = shape,
+        color = if (selected) primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+        border = BorderStroke(
+            1.dp,
+            if (selected) primary.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outline,
+        ),
     ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Box(
+            Modifier.clip(shape).clickable(onClick = onClick).padding(horizontal = 11.dp, vertical = 6.dp),
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (selected) primary else MaterialTheme.colorScheme.onSurface,
+            )
+        }
     }
 }
 
@@ -143,10 +164,10 @@ fun <T> ChoiceChips(options: List<T>, selected: T, label: (T) -> String, onSelec
 @Composable
 fun Pill(text: String, color: Color) {
     Box(
-        Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.16f))
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+        Modifier.clip(MaterialTheme.shapes.small).background(color.copy(alpha = 0.12f))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
     ) {
-        Text(text, color = color, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+        Text(text, color = color, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -156,9 +177,13 @@ fun InfoBanner(text: String, error: Boolean = true) {
         Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = if (error) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
+        border = BorderStroke(
+            1.dp,
+            if (error) MaterialTheme.colorScheme.error.copy(alpha = 0.25f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.7f),
+        ),
     ) {
         Text(
-            text, Modifier.padding(12.dp),
+            text, Modifier.padding(14.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = if (error) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer,
         )
@@ -166,11 +191,11 @@ fun InfoBanner(text: String, error: Boolean = true) {
 }
 
 @Composable
-fun MoodBar(counts: Map<Status, Int>, modifier: Modifier = Modifier, height: Dp = 18.dp) {
+fun MoodBar(counts: Map<Status, Int>, modifier: Modifier = Modifier, height: Dp = 16.dp) {
     val palette = LocalStatusPalette.current
     val total = counts.values.sum()
     Row(
-        modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(50))
+        modifier.fillMaxWidth().height(height).clip(MaterialTheme.shapes.small)
             .background(MaterialTheme.colorScheme.surfaceVariant),
     ) {
         if (total > 0) {
@@ -192,8 +217,12 @@ fun StatusLegend(counts: Map<Status, Int>? = null) {
             Status.LOST to "Lost", Status.NEUTRAL to "No response",
         ).forEach { (s, label) ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.size(10.dp).clip(CircleShape).background(palette.of(s)))
-                Text(label + (counts?.let { " ${it[s] ?: 0}" } ?: ""), style = MaterialTheme.typography.labelMedium)
+                Box(Modifier.size(8.dp).clip(CircleShape).background(palette.of(s)))
+                Text(
+                    label + (counts?.let { " ${it[s] ?: 0}" } ?: ""),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
@@ -204,10 +233,13 @@ fun KpiTile(value: String, label: String, modifier: Modifier = Modifier, highlig
     Surface(
         modifier,
         shape = MaterialTheme.shapes.medium,
-        color = if (highlight) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+        color = if (highlight) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            1.dp,
+            if (highlight) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.8f),
+        ),
     ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

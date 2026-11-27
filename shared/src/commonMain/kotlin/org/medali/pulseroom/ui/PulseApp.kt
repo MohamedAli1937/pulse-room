@@ -122,21 +122,24 @@ fun PulseApp(services: PlatformServices) {
 
 @Composable
 private fun AppBar(onSettings: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        PulseLogo(28.dp)
-        Spacer(Modifier.width(10.dp))
-        Text(
-            "Pulse Room", Modifier.weight(1f),
-            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-        )
-        Box(
-            Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onSettings)
-                .semantics { contentDescription = "Settings" },
-            contentAlignment = Alignment.Center,
-        ) { GearIcon(MaterialTheme.colorScheme.onSurfaceVariant) }
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PulseLogo(24.dp)
+            Spacer(Modifier.width(10.dp))
+            Text(
+                "Pulse Room", Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+            )
+            Box(
+                Modifier.size(38.dp).clip(MaterialTheme.shapes.small).clickable(onClick = onSettings)
+                    .semantics { contentDescription = "Settings" },
+                contentAlignment = Alignment.Center,
+            ) { GearIcon(MaterialTheme.colorScheme.onSurfaceVariant, iconSize = 20.dp) }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.65f))
     }
 }
 
@@ -148,30 +151,43 @@ private fun HomeScreen(
     onHistory: () -> Unit,
     onDemo: () -> Unit,
 ) {
-    Centered(480.dp) {
+    Centered(440.dp) {
         Column(
             Modifier.fillMaxSize().padding(24.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            PulseLogo(72.dp)
-            Spacer(Modifier.height(12.dp))
-            Text("Pulse Room", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-            Text("See how your class is following, live.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            PulseLogo(56.dp)
+            Spacer(Modifier.height(14.dp))
+            Text("Pulse Room", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "See how your class is following, live.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Spacer(Modifier.height(28.dp))
             options.forEach { o ->
-                Button(onClick = { onCreate(o) }, Modifier.fillMaxWidth().height(52.dp)) { Text(o.label) }
+                Button(
+                    onClick = { onCreate(o) },
+                    Modifier.fillMaxWidth().height(46.dp),
+                    shape = MaterialTheme.shapes.small,
+                ) { Text(o.label) }
                 Text(
                     o.hint, Modifier.padding(top = 4.dp, bottom = 12.dp),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            OutlinedButton(onClick = onJoin, Modifier.fillMaxWidth().height(52.dp)) { Text("Join a room") }
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onHistory) { Text("Past lessons") }
-                TextButton(onClick = onDemo) { Text("Try the demo") }
+            OutlinedButton(
+                onClick = onJoin,
+                Modifier.fillMaxWidth().height(46.dp),
+                shape = MaterialTheme.shapes.small,
+            ) { Text("Join a room") }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TextButton(onClick = onHistory, shape = MaterialTheme.shapes.small) { Text("Past lessons") }
+                TextButton(onClick = onDemo, shape = MaterialTheme.shapes.small) { Text("Try the demo") }
             }
         }
     }

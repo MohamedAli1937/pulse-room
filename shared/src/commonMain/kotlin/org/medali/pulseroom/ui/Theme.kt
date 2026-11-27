@@ -5,6 +5,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -14,8 +15,12 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import engine.Status
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
@@ -42,7 +47,6 @@ data class UiSettings(
 
 val LocalUiSettings = staticCompositionLocalOf { UiSettings() }
 
-/** Platforms provide a real implementation so settings survive restarts. */
 interface SettingsStore {
     fun get(key: String): String?
     fun put(key: String, value: String)
@@ -94,47 +98,134 @@ private fun scheme(accent: Color, dark: Boolean): ColorScheme =
     if (!dark) lightColorScheme(
         primary = accent,
         onPrimary = Color.White,
-        primaryContainer = lerp(accent, Color.White, 0.86f),
-        onPrimaryContainer = lerp(accent, Color.Black, 0.55f),
-        secondary = lerp(accent, Color(0xFF475569), 0.5f),
+        primaryContainer = lerp(accent, Color.White, 0.90f),
+        onPrimaryContainer = lerp(accent, Color(0xFF37352F), 0.55f),
+        secondary = Color(0xFF37352F),
         onSecondary = Color.White,
-        secondaryContainer = lerp(accent, Color.White, 0.92f),
-        onSecondaryContainer = lerp(accent, Color.Black, 0.6f),
-        background = Color(0xFFF6F7FB),
-        onBackground = Color(0xFF111827),
-        surface = Color.White,
-        onSurface = Color(0xFF111827),
-        surfaceVariant = Color(0xFFE8EBF2),
-        onSurfaceVariant = Color(0xFF4B5563),
-        outline = Color(0xFFCBD2DE),
-        error = Color(0xFFDC2626),
-        errorContainer = Color(0xFFFEE2E2),
-        onErrorContainer = Color(0xFF7F1D1D),
+        secondaryContainer = Color(0xFFF7F6F3),
+        onSecondaryContainer = Color(0xFF37352F),
+        background = Color(0xFFFFFFFF),
+        onBackground = Color(0xFF37352F),
+        surface = Color(0xFFFFFFFF),
+        onSurface = Color(0xFF37352F),
+        surfaceVariant = Color(0xFFF1F1EF),
+        onSurfaceVariant = Color(0xFF787774),
+        outline = Color(0xFFE9E9E7),
+        error = Color(0xFFEB5757),
+        errorContainer = Color(0xFFFDF2F2),
+        onErrorContainer = Color(0xFF9B1C1C),
     ) else darkColorScheme(
-        primary = lerp(accent, Color.White, 0.3f),
-        onPrimary = Color(0xFF0B0F1A),
-        primaryContainer = lerp(accent, Color.Black, 0.6f),
-        onPrimaryContainer = lerp(accent, Color.White, 0.8f),
-        secondary = lerp(accent, Color(0xFFA7B0C0), 0.5f),
-        onSecondary = Color(0xFF0B0F1A),
-        secondaryContainer = lerp(accent, Color.Black, 0.72f),
-        onSecondaryContainer = lerp(accent, Color.White, 0.85f),
-        background = Color(0xFF0E1118),
-        onBackground = Color(0xFFE5E7EB),
-        surface = Color(0xFF171B24),
-        onSurface = Color(0xFFE5E7EB),
-        surfaceVariant = Color(0xFF252B38),
-        onSurfaceVariant = Color(0xFFA7B0C0),
-        outline = Color(0xFF3A4254),
+        primary = lerp(accent, Color.White, 0.25f),
+        onPrimary = Color(0xFF191919),
+        primaryContainer = lerp(accent, Color(0xFF191919), 0.72f),
+        onPrimaryContainer = Color(0xFFEBEBEA),
+        secondary = Color(0xFFD4D4D3),
+        onSecondary = Color(0xFF191919),
+        secondaryContainer = Color(0xFF252525),
+        onSecondaryContainer = Color(0xFFEBEBEA),
+        background = Color(0xFF191919),
+        onBackground = Color(0xFFEBEBEA),
+        surface = Color(0xFF202020),
+        onSurface = Color(0xFFEBEBEA),
+        surfaceVariant = Color(0xFF2C2C2C),
+        onSurfaceVariant = Color(0xFF9B9A97),
+        outline = Color(0xFF2F2F2F),
         error = Color(0xFFF87171),
-        errorContainer = Color(0xFF5B1A1A),
-        onErrorContainer = Color(0xFFFEE2E2),
+        errorContainer = Color(0xFF362020),
+        onErrorContainer = Color(0xFFFECACA),
     )
 
+private val pulseTypography = Typography(
+    displaySmall = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Bold,
+        fontSize = 32.sp,
+        lineHeight = 38.sp,
+        letterSpacing = (-0.75).sp,
+    ),
+    headlineLarge = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Bold,
+        fontSize = 28.sp,
+        lineHeight = 34.sp,
+        letterSpacing = (-0.6).sp,
+    ),
+    headlineMedium = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Bold,
+        fontSize = 24.sp,
+        lineHeight = 30.sp,
+        letterSpacing = (-0.5).sp,
+    ),
+    headlineSmall = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 20.sp,
+        lineHeight = 26.sp,
+        letterSpacing = (-0.35).sp,
+    ),
+    titleLarge = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 18.sp,
+        lineHeight = 24.sp,
+        letterSpacing = (-0.25).sp,
+    ),
+    titleMedium = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
+        letterSpacing = (-0.15).sp,
+    ),
+    titleSmall = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Medium,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        letterSpacing = 0.sp,
+    ),
+    bodyLarge = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Normal,
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
+        letterSpacing = 0.sp,
+    ),
+    bodyMedium = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Normal,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        letterSpacing = 0.sp,
+    ),
+    labelLarge = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Medium,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        letterSpacing = 0.sp,
+    ),
+    labelMedium = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Medium,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.1.sp,
+    ),
+    labelSmall = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Normal,
+        fontSize = 11.sp,
+        lineHeight = 15.sp,
+        letterSpacing = 0.1.sp,
+    ),
+)
+
 private val pulseShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(24.dp),
+    small = RoundedCornerShape(6.dp),
+    medium = RoundedCornerShape(8.dp),
+    large = RoundedCornerShape(12.dp),
 )
 
 @Composable
@@ -150,6 +241,11 @@ fun PulseTheme(settings: UiSettings, content: @Composable () -> Unit) {
         LocalStatusPalette provides statusPalette(dark, settings.colorBlindSafe),
         LocalUiSettings provides settings,
     ) {
-        MaterialTheme(colorScheme = scheme(settings.accent.color, dark), shapes = pulseShapes, content = content)
+        MaterialTheme(
+            colorScheme = scheme(settings.accent.color, dark),
+            typography = pulseTypography,
+            shapes = pulseShapes,
+            content = content,
+        )
     }
 }

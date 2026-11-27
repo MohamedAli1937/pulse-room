@@ -57,7 +57,7 @@ class RelayTransport(
                 var failure = "connection closed"
                 try {
                     http.webSocket(urlString = "${relayUrl.trimEnd('/')}/host") {
-                        while (outbox.tryReceive().isSuccess) { /* drop frames queued while offline */ }
+                        while (outbox.tryReceive().isSuccess) {}
                         host.reportStatus("online", "Online: connected")
                         val writer = launch { for (text in outbox) send(Frame.Text(text)) }
                         val watcher = launch {
