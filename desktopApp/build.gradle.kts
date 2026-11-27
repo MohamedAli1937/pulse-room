@@ -32,6 +32,9 @@ compose.desktop {
             packageName = "org.medali.pulseroom"
             packageVersion = "1.0.0"
             modules("java.prefs")
+            windows {
+                iconFile.set(project.file("icons/icon.ico"))
+            }
         }
     }
 }

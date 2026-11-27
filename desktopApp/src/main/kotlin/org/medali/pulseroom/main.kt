@@ -1,6 +1,9 @@
 package org.medali.pulseroom
 
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.res.loadImageBitmap
+import androidx.compose.ui.res.useResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -34,10 +37,12 @@ fun main() = application {
             settingsStore = PrefsSettingsStore(),
         )
     }
+    val icon = remember { BitmapPainter(useResource("icon.png", ::loadImageBitmap)) }
     Window(
         onCloseRequest = { currentSession?.stop(); exitApplication() },
         title = "Pulse Room",
         state = rememberWindowState(width = 1100.dp, height = 800.dp),
+        icon = icon,
     ) {
         PulseApp(services)
     }

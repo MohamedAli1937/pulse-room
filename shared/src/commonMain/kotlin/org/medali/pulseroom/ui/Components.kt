@@ -2,7 +2,9 @@ package org.medali.pulseroom.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -16,15 +18,17 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import engine.Status
+import org.jetbrains.compose.resources.painterResource
+import pulse_room.shared.generated.resources.Res
+import pulse_room.shared.generated.resources.logo_mark
+import pulse_room.shared.generated.resources.logo_mark_white
 
 @Composable
 fun Centered(maxWidth: Dp, content: @Composable () -> Unit) {
@@ -80,17 +84,16 @@ fun CollapsibleCard(title: String, initiallyOpen: Boolean = false, content: @Com
 
 @Composable
 fun PulseLogo(logoSize: Dp = 28.dp) {
-    val bg = MaterialTheme.colorScheme.primary
-    Canvas(Modifier.size(logoSize)) {
-        val w = this.size.width
-        val h = this.size.height
-        drawRoundRect(bg, cornerRadius = CornerRadius(w * 0.28f))
-        val p = Path().apply {
-            moveTo(w * 0.15f, h * 0.55f); lineTo(w * 0.35f, h * 0.55f); lineTo(w * 0.45f, h * 0.25f)
-            lineTo(w * 0.58f, h * 0.78f); lineTo(w * 0.68f, h * 0.55f); lineTo(w * 0.85f, h * 0.55f)
-        }
-        drawPath(p, Color.White, style = Stroke(width = w * 0.09f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    val dark = when (LocalUiSettings.current.mode) {
+        ThemeMode.DARK -> true
+        ThemeMode.LIGHT -> false
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
+    Image(
+        painter = painterResource(if (dark) Res.drawable.logo_mark_white else Res.drawable.logo_mark),
+        contentDescription = "Pulse Room",
+        modifier = Modifier.size(logoSize),
+    )
 }
 
 @Composable
