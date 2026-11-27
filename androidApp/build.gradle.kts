@@ -21,7 +21,6 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.compose.ui)
 
-    implementation(libs.compose.uiToolingPreview)
     implementation(libs.ktor.client.okhttp)
     debugImplementation(libs.compose.uiTooling)
 }
