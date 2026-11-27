@@ -18,12 +18,16 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import engine.STATUS_LABELS
+import engine.STATUS_ORDER
 import engine.Status
 import org.jetbrains.compose.resources.painterResource
 import pulse_room.shared.generated.resources.Res
@@ -38,13 +42,19 @@ fun Centered(maxWidth: Dp, content: @Composable () -> Unit) {
 }
 
 @Composable
+fun PulseSurface(
+    modifier: Modifier = Modifier,
+    shape: Shape = MaterialTheme.shapes.medium,
+    color: Color = MaterialTheme.colorScheme.surface,
+    borderColor: Color = MaterialTheme.colorScheme.outline.copy(alpha = 0.8f),
+    content: @Composable () -> Unit,
+) {
+    Surface(modifier, shape = shape, color = color, border = BorderStroke(1.dp, borderColor)) { content() }
+}
+
+@Composable
 fun PulseCard(title: String? = null, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Surface(
-        modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.8f)),
-    ) {
+    PulseSurface(modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (title != null) {
                 Text(
@@ -62,12 +72,7 @@ fun PulseCard(title: String? = null, modifier: Modifier = Modifier, content: @Co
 @Composable
 fun CollapsibleCard(title: String, initiallyOpen: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     var open by remember { mutableStateOf(initiallyOpen) }
-    Surface(
-        Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.8f)),
-    ) {
+    PulseSurface(Modifier.fillMaxWidth()) {
         Column {
             Row(
                 Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 20.dp, vertical = 15.dp),
@@ -199,11 +204,38 @@ fun MoodBar(counts: Map<Status, Int>, modifier: Modifier = Modifier, height: Dp 
             .background(MaterialTheme.colorScheme.surfaceVariant),
     ) {
         if (total > 0) {
-            listOf(Status.GOT_IT, Status.UNSURE, Status.LOST, Status.NEUTRAL).forEach { s ->
+            STATUS_ORDER.forEach { s ->
                 val n = counts[s] ?: 0
                 if (n > 0) Box(Modifier.weight(n.toFloat()).fillMaxHeight().background(palette.of(s)))
             }
         }
+    }
+}
+
+/**
+ * Draws one stacked status column. [top] and [bottom] bound the column vertically so charts can
+ * leave room for grid lines or backgrounds; [emptyColor] fills columns with no responses.
+ */
+fun DrawScope.drawStatusStack(
+    counts: Map<Status, Int>,
+    left: Float,
+    width: Float,
+    palette: StatusPalette,
+    top: Float = 0f,
+    bottom: Float = size.height,
+    emptyColor: Color? = null,
+) {
+    val total = counts.values.sum()
+    if (total <= 0) {
+        emptyColor?.let { drawRect(it, Offset(left, top), Size(width, bottom - top)) }
+        return
+    }
+    val span = bottom - top
+    var y = bottom
+    STATUS_ORDER.forEach { s ->
+        val h = span * (counts[s] ?: 0) / total
+        y -= h
+        if (h > 0f) drawRect(palette.of(s), Offset(left, y), Size(width, h))
     }
 }
 
@@ -212,14 +244,11 @@ fun MoodBar(counts: Map<Status, Int>, modifier: Modifier = Modifier, height: Dp 
 fun StatusLegend(counts: Map<Status, Int>? = null) {
     val palette = LocalStatusPalette.current
     FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        listOf(
-            Status.GOT_IT to "Got it", Status.UNSURE to "Unsure",
-            Status.LOST to "Lost", Status.NEUTRAL to "No response",
-        ).forEach { (s, label) ->
+        STATUS_ORDER.forEach { s ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(Modifier.size(8.dp).clip(CircleShape).background(palette.of(s)))
                 Text(
-                    label + (counts?.let { " ${it[s] ?: 0}" } ?: ""),
+                    STATUS_LABELS.getValue(s) + (counts?.let { " ${it[s] ?: 0}" } ?: ""),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

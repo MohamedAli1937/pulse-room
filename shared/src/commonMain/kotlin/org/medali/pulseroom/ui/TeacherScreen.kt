@@ -14,7 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -284,17 +283,7 @@ private fun LiveMoodTimeline(timeline: List<Map<Status, Int>>) {
         val slots = maxOf(30, timeline.size)
         val w = size.width / slots
         timeline.forEachIndexed { i, counts ->
-            val total = counts.values.sum()
-            if (total <= 0) {
-                drawRect(palette.none, Offset(i * w, 0f), Size(w + 1f, size.height))
-            } else {
-                var y = size.height
-                listOf(Status.GOT_IT, Status.UNSURE, Status.LOST, Status.NEUTRAL).forEach { s ->
-                    val h = size.height * (counts[s] ?: 0) / total
-                    y -= h
-                    if (h > 0f) drawRect(palette.of(s), Offset(i * w, y), Size(w + 1f, h))
-                }
-            }
+            drawStatusStack(counts, i * w, w + 1f, palette, emptyColor = palette.none)
         }
         drawLine(
             grid, Offset(0f, size.height * 0.5f), Offset(size.width, size.height * 0.5f), 1.5f,

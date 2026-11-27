@@ -1,6 +1,5 @@
 package engine
 
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.random.Random
@@ -21,7 +20,6 @@ private class Member(val id: String, val nickname: String, val joinedAtMs: Long)
 }
 
 class LessonHost(
-    @Suppress("unused") private val scope: CoroutineScope,
     private val now: () -> Long,
     private val wallClock: () -> Long = now,
     private val floodJoins: Int = 40,

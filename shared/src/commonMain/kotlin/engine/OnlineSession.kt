@@ -9,7 +9,7 @@ import kotlinx.coroutines.launch
 
 class OnlineSession(relayUrl: String) : TeacherSession {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    override val host = LessonHost(scope, now = ::currentTimeMillis)
+    override val host = LessonHost(now = ::currentTimeMillis)
     private val relay = RelayTransport(host, scope, relayUrl)
     private var stopped = false
 

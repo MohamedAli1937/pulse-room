@@ -5,6 +5,17 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class Status { NEUTRAL, GOT_IT, UNSURE, LOST }
 
+/** Display and stacking order used by charts, legends, and summaries. */
+val STATUS_ORDER: List<Status> = listOf(Status.GOT_IT, Status.UNSURE, Status.LOST, Status.NEUTRAL)
+
+/** Human-readable label for each status. */
+val STATUS_LABELS: Map<Status, String> = mapOf(
+    Status.GOT_IT to "Got it",
+    Status.UNSURE to "Unsure",
+    Status.LOST to "Lost",
+    Status.NEUTRAL to "No response",
+)
+
 @Serializable
 data class Topic(val id: String, val name: String, val startedAt: Long, val endedAt: Long?)
 

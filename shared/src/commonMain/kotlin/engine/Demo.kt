@@ -142,7 +142,7 @@ class DemoSession(private val speed: Int = 6) : TeacherSession {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val realStart = currentTimeMillis()
     private val simNow: () -> Long = { (currentTimeMillis() - realStart) * speed }
-    private val inner = LessonHost(scope, now = simNow, wallClock = { realStart }, demo = true)
+    private val inner = LessonHost(now = simNow, wallClock = { realStart }, demo = true)
     private val transport = DemoTransport()
     private val director = DemoDirector(inner, scope, simNow, speed, transport)
     override val host: LessonController = DemoController(inner, director)

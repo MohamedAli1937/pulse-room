@@ -153,7 +153,7 @@ class LocalKtorTransport(
 
 class LocalSession(relayUrl: String? = null) : TeacherSession {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    override val host = LessonHost(scope, now = { System.currentTimeMillis() })
+    override val host = LessonHost(now = { System.currentTimeMillis() })
     private val local = LocalKtorTransport(host, scope)
     private val relay = relayUrl?.let { RelayTransport(host, scope, it) }
     private val all = CompositeTransport(listOfNotNull(local, relay))

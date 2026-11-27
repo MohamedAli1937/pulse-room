@@ -402,13 +402,7 @@ private fun MoodChart(
             if (all.isEmpty()) return@Canvas
             val w = size.width / all.size
             all.forEachIndexed { i, b ->
-                val total = b.counts.values.sum().coerceAtLeast(1)
-                var y = size.height
-                listOf(Status.GOT_IT, Status.UNSURE, Status.LOST, Status.NEUTRAL).forEach { s ->
-                    val h = size.height * (b.counts[s] ?: 0) / total
-                    y -= h
-                    drawRect(palette.of(s), Offset(i * w, y), Size(w + 1f, h))
-                }
+                drawStatusStack(b.counts, i * w, w + 1f, palette)
             }
             drawLine(
                 grid, Offset(0f, size.height * 0.5f), Offset(size.width, size.height * 0.5f), 1.5f,

@@ -1,6 +1,5 @@
 package org.medali.pulseroom.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,6 +20,8 @@ import engine.ConnectResult
 import engine.JoinLink
 import engine.PulseClient
 import engine.QrScanner
+import engine.STATUS_LABELS
+import engine.STATUS_ORDER
 import engine.ServerMessage
 import engine.Status
 import engine.formatCode
@@ -194,12 +195,7 @@ fun StudentScreen(client: PulseClient, scanner: QrScanner?, onBack: () -> Unit) 
                     }
                 }
             } else {
-                Surface(
-                    Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.8f)),
-                ) {
+                PulseSurface(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             "Topic", style = MaterialTheme.typography.labelMedium,
@@ -229,9 +225,9 @@ fun StudentScreen(client: PulseClient, scanner: QrScanner?, onBack: () -> Unit) 
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                listOf(Status.GOT_IT to "Got it", Status.UNSURE to "Unsure", Status.LOST to "Lost").forEach { (s, label) ->
+                STATUS_ORDER.filter { it != Status.NEUTRAL }.forEach { s ->
                     StatusButton(
-                        label = label,
+                        label = STATUS_LABELS.getValue(s),
                         color = palette.of(s),
                         selected = current == s,
                         enabled = !locked && topic != null && !reconnecting,

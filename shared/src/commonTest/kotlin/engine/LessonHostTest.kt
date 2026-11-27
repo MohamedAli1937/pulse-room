@@ -1,7 +1,5 @@
 package engine
 
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -21,7 +19,7 @@ class LessonHostTest {
     private var t = 0L
 
     private fun newHost(floodJoins: Int = 40): Pair<LessonHost, FakeTransport> {
-        val host = LessonHost(CoroutineScope(Job()), now = { t }, floodJoins = floodJoins)
+        val host = LessonHost(now = { t }, floodJoins = floodJoins)
         val transport = FakeTransport()
         host.attach(transport)
         return host to transport
