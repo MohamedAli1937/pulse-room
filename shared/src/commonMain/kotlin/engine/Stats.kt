@@ -1,7 +1,6 @@
 package engine
 
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import kotlin.math.roundToInt
 
 fun formatDuration(totalSec: Int): String {
@@ -57,10 +56,6 @@ data class LessonStats(
     val lostInMultipleTopics: Int,
     val insights: List<Insight>,
 )
-
-private val prettyJson = Json { prettyPrint = true }
-
-fun LessonStats.toJson(): String = prettyJson.encodeToString(LessonStats.serializer(), this)
 
 private fun overlaps(intervals: List<Interval>, from: Long, to: Long): Boolean =
     intervals.any { it.from <= to && (it.to ?: Long.MAX_VALUE) >= from }

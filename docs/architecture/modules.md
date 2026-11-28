@@ -16,7 +16,7 @@ layer (`engine`) and a Compose UI layer (`org.medali.pulseroom.ui`).
 | `LessonHost.kt` | Orchestrates `Room` + transport: join/status handling, removal, snapshots |
 | `LessonController.kt` | `TeacherState`, `LessonSnapshot`, and the controller interface used by UI |
 | `LessonRepository.kt` | Lesson storage interface, JSON repository, summaries, `expect FileLessonStorage` |
-| `Stats.kt` | Per-topic and attendance statistics, insights, JSON export |
+| `Stats.kt` | Per-topic and attendance statistics, insights |
 | `Timeline.kt` | `Status`, `Topic`, `StatusEvent`, `Bucket`, timeline builder, display order/labels |
 | `Presence.kt` | Presence intervals and `isPresentAt` |
 | `Export.kt` | Markdown/HTML report generation, chart SVGs |

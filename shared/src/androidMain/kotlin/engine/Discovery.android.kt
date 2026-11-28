@@ -30,12 +30,10 @@ actual suspend fun discoverHosts(): List<DiscoveredHost> = withContext(Dispatche
                         if (h !in found) found += h
                     }
                 } catch (e: SocketTimeoutException) {
-                    // keep listening until the deadline
                 }
             }
         }
     } catch (e: Exception) {
-        // no network, or broadcast not allowed
     }
     found
 }

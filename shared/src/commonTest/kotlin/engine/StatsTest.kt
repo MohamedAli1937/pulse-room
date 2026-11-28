@@ -3,7 +3,6 @@ package engine
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class StatsTest {
     @Test
@@ -61,12 +60,5 @@ class StatsTest {
         assertEquals(1, a.rejoined)
         assertEquals(1, a.stayedWholeLesson)
         assertEquals(3, a.peakPresent)
-    }
-
-    @Test
-    fun statsExportAsJsonForTheFutureAssistant() {
-        val topic = Topic("t1", "Loops", 0, 60_000)
-        val stats = lessonStats(listOf(topic), setOf("a"), emptyList(), emptyMap(), 60_000, 15_000)
-        assertTrue(stats.toJson().contains("\"attendance\""))
     }
 }

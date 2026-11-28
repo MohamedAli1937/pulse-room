@@ -24,7 +24,7 @@ HTML reports are written under `shared/build/reports/tests/`.
 | `RelayProtocolTest` | `HostFrame` and `RelayFrame` JSON round trips |
 | `RoomTest` | Cooldown enforcement, status without a topic, topic rollover and wait reset |
 | `TimelineTest` | Lost→Got-it transitions, late joiners, leavers, leave-and-return gaps |
-| `StatsTest` | Per-topic confusion/recovery, hardest/easiest topic, attendance buckets, JSON export |
+| `StatsTest` | Per-topic confusion/recovery, hardest/easiest topic, attendance buckets |
 | `CoachTest` | Quick-answer wording for hardest topic, next-time advice, no-confusion case |
 | `ExportTest` | Markdown content, HTML escaping, safe export file names |
 | `LessonRepositoryTest` | Newest-first summaries, delete, distinct recent names |
