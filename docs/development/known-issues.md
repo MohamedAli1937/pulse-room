@@ -18,17 +18,19 @@ forgotten and can be scheduled later. It is intentionally allowed to shrink.
 fixed. Delete a `Scale` entry when it is done or no longer planned. Keep `By design` entries until
 the decision itself changes. Git history is the archive.
 
-Permanent decisions belong in [`decisions/`](decisions/README.md), not here.
+IDs are stable. A missing number means the entry was removed; do not renumber the remaining items.
+
+Permanent decisions belong in [`decisions/`](../decisions/README.md), not here.
 
 ## 1. High priority
 
 | ID | Status | Priority | Issue | Where | Next step |
 |---|---|---|---|---|---|
 | KI-001 | Fix later | High | Relay URL is compiled into the app | `engine/RelayProtocol.kt` (`DEFAULT_RELAY_URL`), `androidApp/.../MainActivity.kt`, `desktopApp/.../main.kt`, `engine/PulseClient.kt` | See details below |
-| KI-002 | Blocker (when distributing) | High | Release builds are unsigned | `androidApp/build.gradle.kts` (no `signingConfigs`) | Add a signing config or document manual signing before publishing |
-| KI-003 | Fix later | Medium | Lesson writes are not atomic | `jvmMain/engine/FileLessonStorage.jvm.kt`, `androidMain/engine/FileLessonStorage.android.kt` (`write`) | Write to a temp file and rename |
+| KI-002 | Blocker (when distributing) | High | Release signing is not configured for automated release builds | `androidApp/build.gradle.kts` (no `signingConfigs`) | Add a signing config or document manual signing before publishing |
+| KI-003 | Fix later | Medium | Lesson writes are not atomic | `jvmMain/engine/FileLessonStorage.jvm.kt`, `androidMain/engine/FileLessonStorage.android.kt` (`write`) | Write to a temporary file in the same directory, then replace the original with a safe file-replacement operation that preserves the existing file if it fails |
 | KI-004 | Fix later | Medium | Version numbers are duplicated and manual | `androidApp/build.gradle.kts` (`versionCode`, `versionName`), `desktopApp/build.gradle.kts` (`packageVersion`) | Single source for the version; bump `versionCode` per release |
-| KI-005 | Fix later | Medium | `allowBackup` may back up lesson data | `androidApp/src/main/AndroidManifest.xml` (`android:allowBackup="true"`) | Decide: disable backups or add backup rules |
+| KI-005 | Fix later | Medium | Android backup policy is not explicitly defined for app data | `androidApp/src/main/AndroidManifest.xml` (`android:allowBackup="true"`) | Decide what data may be backed up; disable backup or configure explicit backup rules accordingly |
 
 ### KI-001 details: relay URL
 
@@ -68,13 +70,11 @@ Permanent decisions belong in [`decisions/`](decisions/README.md), not here.
 | KI-020 | Scale | Medium | UI strings are inline English | `shared/.../ui/*.kt` | Add Compose resources / a string layer |
 | KI-021 | Scale | Medium | Engine-generated text is English too | `engine/LessonHost.kt`, `Timeline.kt`, `Coach.kt`, `Stats.kt`, `Export.kt`, `RelayTransport.kt`, `Nicknames.kt`, `Demo.kt` | Localize reports, insights, status lines, nicknames |
 | KI-022 | Scale | Medium | Rejection reasons are free text over the wire | `engine/Protocol.kt` (`ServerMessage.Rejected`), `engine/LessonHost.kt` | Send stable codes and map them to text on the client |
-| KI-023 | Scale | Low | Nicknames and demo names are English | `engine/Nicknames.kt`, `engine/Demo.kt` | Localize or make configurable with i18n |
-| KI-024 | Scale | Low | Ports and bind addresses are compiled in | `engine/Protocol.kt`, `engine/RelayProtocol.kt`, `desktopApp/.../LocalKtorTransport.kt`, `relay/.../Main.kt` | Externalize only if deployments need different ports |
-| KI-025 | Scale | Low | Storage paths and prefs names are fixed | `desktopApp/.../main.kt`, `androidApp/.../MainActivity.kt`, `AndroidExtras.kt`, `PrefsSettingsStore.kt` | Add migration before changing any of them |
+| KI-024 | Scale | Low | Ports and bind addresses are fixed by design | `engine/Protocol.kt`, `engine/RelayProtocol.kt`, `desktopApp/.../LocalKtorTransport.kt`, `relay/.../Main.kt` | Externalize only if a deployment or product requirement calls for configurable ports |
+| KI-025 | Scale | Low | Storage locations and preference names are intentionally stable | `desktopApp/.../main.kt`, `androidApp/.../MainActivity.kt`, `AndroidExtras.kt`, `PrefsSettingsStore.kt` | Preserve existing locations; implement migration if a future change requires relocating them |
 | KI-026 | Scale | Low | Lesson JSON has no schema version | `engine/LessonRepository.kt` (`LessonRecord`) | Add a version field before a breaking schema change |
 | KI-027 | Scale | Low | Relay reconnect uses a fixed 2 s delay | `engine/RelayTransport.kt` (`delay(2_000)`) | Add exponential backoff if relay load grows |
 | KI-028 | Scale | Low | No CI pipeline | repository root (no `.github/`) | Add a build/test workflow when the project grows |
-| KI-029 | Scale | Low | Release minification is disabled | `androidApp/build.gradle.kts` (`isMinifyEnabled = false`) | Enable R8 when APK size or obfuscation matters |
 | KI-030 | Scale | Low | No `pulse://join` deep link | `androidApp/src/main/AndroidManifest.xml` | Add an intent filter if links are shared outside the app |
 | KI-031 | Scale | Low | No relay fallback list | `engine/RelayProtocol.kt`, `engine/PulseClient.kt` | Add a list of relays for migration safety |
 
@@ -92,9 +92,11 @@ decision.
 - **Demo data and the settings preview are hardcoded.** They are illustrative, not user data.
 - **Brand/status colors are hardcoded in the theme.** They are brand values, not arbitrary UI
   colors.
-- **UI text is English until i18n is decided.** See KI-020 to KI-023.
+- **UI text is English until i18n is decided.** See KI-020 to KI-022.
 - **`android:usesCleartextTraffic="true"` is broad.** It is needed for `ws://` LAN rooms; a network
   security config cannot easily whitelist arbitrary private IPs.
+- **Services bound to `0.0.0.0` listen on available network interfaces.** Reachability depends on
+  network configuration and firewall rules. This bind behavior is intentional for LAN connectivity.
 - **The "Sample button" in Settings is intentional.** It previews the current theme.
 
 ## Suggested order
@@ -103,5 +105,5 @@ decision.
 2. KI-003 atomic lesson writes (protects user data).
 3. KI-002 + KI-004 release signing and versioning (before distributing).
 4. KI-005 backup decision (privacy).
-5. KI-020 to KI-023 i18n, if you need non-English classrooms.
+5. KI-020 to KI-022 i18n, if you need non-English classrooms.
 6. Everything else when it matters.
