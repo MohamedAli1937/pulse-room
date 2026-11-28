@@ -1,0 +1,107 @@
+# Known Issues
+
+Last reviewed: 2026-11-28
+
+This is a working list, not a contract. It records gaps that are known today so they are not
+forgotten and can be scheduled later. It is intentionally allowed to shrink.
+
+## How to use this file
+
+| Status | Meaning | When it is fixed |
+|---|---|---|
+| **Blocker** | Must be fixed before publishing to real users | Delete the entry |
+| **Fix later** | Real defect or gap, but not urgent | Fix in a normal release, then delete the entry |
+| **Scale** | Deliberately deferred; only matters when the app grows | Do it when you upscale, then delete the entry |
+| **By design** | Accepted trade-off, not a bug | Keep as context; only change if the product decision changes |
+
+**Can I delete entries later?** Yes. Delete a `Blocker` or `Fix later` entry as soon as it is
+fixed. Delete a `Scale` entry when it is done or no longer planned. Keep `By design` entries until
+the decision itself changes. Git history is the archive.
+
+Permanent decisions belong in [`decisions/`](decisions/README.md), not here.
+
+## 1. High priority
+
+| ID | Status | Priority | Issue | Where | Next step |
+|---|---|---|---|---|---|
+| KI-001 | Fix later | High | Relay URL is compiled into the app | `engine/RelayProtocol.kt` (`DEFAULT_RELAY_URL`), `androidApp/.../MainActivity.kt`, `desktopApp/.../main.kt`, `engine/PulseClient.kt` | See details below |
+| KI-002 | Blocker (when distributing) | High | Release builds are unsigned | `androidApp/build.gradle.kts` (no `signingConfigs`) | Add a signing config or document manual signing before publishing |
+| KI-003 | Fix later | Medium | Lesson writes are not atomic | `jvmMain/engine/FileLessonStorage.jvm.kt`, `androidMain/engine/FileLessonStorage.android.kt` (`write`) | Write to a temp file and rename |
+| KI-004 | Fix later | Medium | Version numbers are duplicated and manual | `androidApp/build.gradle.kts` (`versionCode`, `versionName`), `desktopApp/build.gradle.kts` (`packageVersion`) | Single source for the version; bump `versionCode` per release |
+| KI-005 | Fix later | Medium | `allowBackup` may back up lesson data | `androidApp/src/main/AndroidManifest.xml` (`android:allowBackup="true"`) | Decide: disable backups or add backup rules |
+
+### KI-001 details: relay URL
+
+- `DEFAULT_RELAY_URL` is a `const val`, so the literal is inlined into the Android and Desktop
+  builds.
+- **Android teacher:** no override. `MainActivity` calls `OnlineSession(DEFAULT_RELAY_URL)`.
+- **Desktop teacher (hybrid):** `PULSE_RELAY_URL` environment variable at startup, otherwise the
+  constant.
+- **Student:** the `Advanced` field can override it per join; otherwise the constant.
+- **QR / join link:** `LessonHost.joinLink()` and `JoinLink` carry the room code, LAN addresses, and
+  port only. They do **not** carry the relay, so scanning a QR cannot move a student to a new relay.
+- **If the relay moves:** the Android teacher loops on `Online: reconnecting (...)`. Students on old
+  builds keep trying the old relay. Old APKs cannot be fixed remotely.
+- **Possible fixes:**
+  1. `BuildConfig` / `resValue` for build-time variants (small; still needs a release).
+  2. Runtime "Relay server" setting on Android (rescues installed APKs).
+  3. Put the relay in the join link / QR (best rendezvous; protocol change).
+  4. Keep the old host as a proxy during migration (operational).
+- **Suggested path:** 1 + 2 now; 3 + a fallback list when the relay is likely to move.
+
+## 2. Normal fixes
+
+| ID | Status | Priority | Issue | Where | Next step |
+|---|---|---|---|---|---|
+| KI-006 | Fix later | Low | Date/time ignores the locale | `jvmMain/engine/Platform.jvm.kt`, `androidMain/engine/Platform.android.kt` (`formatDate`, `formatTime`) | Use locale-aware formatting; part of the i18n work |
+| KI-007 | Fix later | Low | Settings keys are raw strings duplicated in load/save | `ui/Theme.kt` (`loadSettings`, `saveSettings`) | Extract constants or a small enum |
+| KI-008 | Fix later | Low | Relay URL and ports are repeated in docs | `docs/development/setup.md`, `docs/deployment/relay-deployment.md`, `docs/deployment/networking.md` | Update docs when the values change, or link to the source |
+| KI-009 | Fix later | Low | Android HTML export uses `cacheDir` | `androidApp/.../AndroidExtras.kt` (`exportHtml`) | Use `filesDir` so the OS cannot clear the file before printing |
+| KI-010 | Fix later | Low | Android window theme stays light in dark mode | `androidApp/src/main/AndroidManifest.xml` (`Theme.Material.Light.NoActionBar`) | Use a DayNight/splash theme |
+| KI-011 | Fix later | Low | Desktop export UX is inconsistent | `desktopApp/.../DesktopReportExporter.kt` | Markdown asks for a path; HTML auto-saves. Align them |
+| KI-012 | Fix later | Low | Root README is still the KMP template | `README.md` | Rewrite when you want; intentionally deferred |
+
+## 3. When upscaling
+
+| ID | Status | Priority | Issue | Where | Next step |
+|---|---|---|---|---|---|
+| KI-020 | Scale | Medium | UI strings are inline English | `shared/.../ui/*.kt` | Add Compose resources / a string layer |
+| KI-021 | Scale | Medium | Engine-generated text is English too | `engine/LessonHost.kt`, `Timeline.kt`, `Coach.kt`, `Stats.kt`, `Export.kt`, `RelayTransport.kt`, `Nicknames.kt`, `Demo.kt` | Localize reports, insights, status lines, nicknames |
+| KI-022 | Scale | Medium | Rejection reasons are free text over the wire | `engine/Protocol.kt` (`ServerMessage.Rejected`), `engine/LessonHost.kt` | Send stable codes and map them to text on the client |
+| KI-023 | Scale | Low | Nicknames and demo names are English | `engine/Nicknames.kt`, `engine/Demo.kt` | Localize or make configurable with i18n |
+| KI-024 | Scale | Low | Ports and bind addresses are compiled in | `engine/Protocol.kt`, `engine/RelayProtocol.kt`, `desktopApp/.../LocalKtorTransport.kt`, `relay/.../Main.kt` | Externalize only if deployments need different ports |
+| KI-025 | Scale | Low | Storage paths and prefs names are fixed | `desktopApp/.../main.kt`, `androidApp/.../MainActivity.kt`, `AndroidExtras.kt`, `PrefsSettingsStore.kt` | Add migration before changing any of them |
+| KI-026 | Scale | Low | Lesson JSON has no schema version | `engine/LessonRepository.kt` (`LessonRecord`) | Add a version field before a breaking schema change |
+| KI-027 | Scale | Low | Relay reconnect uses a fixed 2 s delay | `engine/RelayTransport.kt` (`delay(2_000)`) | Add exponential backoff if relay load grows |
+| KI-028 | Scale | Low | No CI pipeline | repository root (no `.github/`) | Add a build/test workflow when the project grows |
+| KI-029 | Scale | Low | Release minification is disabled | `androidApp/build.gradle.kts` (`isMinifyEnabled = false`) | Enable R8 when APK size or obfuscation matters |
+| KI-030 | Scale | Low | No `pulse://join` deep link | `androidApp/src/main/AndroidManifest.xml` | Add an intent filter if links are shared outside the app |
+| KI-031 | Scale | Low | No relay fallback list | `engine/RelayProtocol.kt`, `engine/PulseClient.kt` | Add a list of relays for migration safety |
+
+## 4. Accepted trade-offs (not bugs)
+
+These are deliberate. Keep them here as context; do not "fix" them without changing the product
+decision.
+
+- **No student accounts.** The room code is the only access control.
+- **The relay is unauthenticated, in-memory, and single-instance.** It forwards opaque payloads and
+  stores nothing. Restarting it drops rooms.
+- **No per-student analytics and no AI.** Quick answers are deterministic heuristics.
+- **LAN rooms use cleartext `ws://`.** Online rooms use `wss://`.
+- **The Android teacher cannot host a LAN room.** Android teacher rooms always use the relay.
+- **Demo data and the settings preview are hardcoded.** They are illustrative, not user data.
+- **Brand/status colors are hardcoded in the theme.** They are brand values, not arbitrary UI
+  colors.
+- **UI text is English until i18n is decided.** See KI-020 to KI-023.
+- **`android:usesCleartextTraffic="true"` is broad.** It is needed for `ws://` LAN rooms; a network
+  security config cannot easily whitelist arbitrary private IPs.
+- **The "Sample button" in Settings is intentional.** It previews the current theme.
+
+## Suggested order
+
+1. KI-001 relay URL (biggest operational risk).
+2. KI-003 atomic lesson writes (protects user data).
+3. KI-002 + KI-004 release signing and versioning (before distributing).
+4. KI-005 backup decision (privacy).
+5. KI-020 to KI-023 i18n, if you need non-English classrooms.
+6. Everything else when it matters.
