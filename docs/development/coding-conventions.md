@@ -2,7 +2,7 @@
 
 ## Language and style
 
-- Kotlin official code style (`kotlin.code.style=official`).
+- Kotlin official code style (`kotlin.code.style=official`), following the [Kotlin coding conventions](https://kotlinlang.org/docs/coding-conventions.html).
 - 4-space indentation, trailing commas in multi-line parameter lists.
 - Keep functions small and expression-oriented where it reads better.
 - Prefer `val`; mutate only local, short-lived state.
@@ -15,8 +15,7 @@
 | `org.medali.pulseroom.ui` | `engine`, Compose | Android/Desktop platform APIs |
 | `org.medali.pulseroom` (apps) | `engine`, `ui`, platform SDKs | — |
 
-Platform-specific behaviour enters `engine` only through `expect`/`actual` declarations
-(`FileLessonStorage`, `locked`, date/time, `discoverHosts`).
+Platform-specific behaviour enters `engine` only through `expect`/`actual` declarations (`FileLessonStorage`, `locked`, date/time, `discoverHosts`).
 
 ## Concurrency
 
@@ -30,8 +29,7 @@ Platform-specific behaviour enters `engine` only through `expect`/`actual` decla
 - Wire and persisted types are `@Serializable` data classes or sealed interfaces.
 - Sealed wire types use `@SerialName` discriminators (`join`, `set_status`, `joined`, …).
 - Decode untrusted input with `runCatching { ... }.getOrNull()` and ignore malformed frames.
-- `Json` defaults are used for the wire; `LessonRepository` uses `ignoreUnknownKeys = true` so old
-  files remain readable.
+- `Json` defaults are used for the wire; `LessonRepository` uses `ignoreUnknownKeys = true` so old files remain readable.
 
 ## Compose UI
 
@@ -39,8 +37,7 @@ Platform-specific behaviour enters `engine` only through `expect`/`actual` decla
 
 - Use `MaterialTheme.colorScheme`, `MaterialTheme.typography`, and `MaterialTheme.shapes`.
 - Do not hard-code colors except for deliberate brand/status values (`StatusPalette`, QR white).
-- Status colors come from `LocalStatusPalette`, which already handles dark mode and color-blind
-  palettes.
+- Status colors come from `LocalStatusPalette`, which already handles dark mode and color-blind palettes.
 
 ### Reuse
 
@@ -63,14 +60,12 @@ Prefer existing primitives over new ones:
 - Shapes: `small` (6 dp), `medium` (8 dp), `large` (12 dp).
 - Card padding is 20 dp; inner spacing is 8–12 dp.
 - Avoid decorative animation; only functional transitions (progress, dialogs) are used.
-- Keep Android and Desktop layouts identical; adapt with `BoxWithConstraints`/`wide` flags rather
-  than platform checks.
+- Keep Android and Desktop layouts identical; adapt with `BoxWithConstraints`/`wide` flags rather than platform checks.
 
 ### State
 
 - Hoist state to the screen composable; keep child composables stateless where practical.
-- Use `remember` for local UI state and `rememberUpdatedState` for values read inside long-lived
-  effects.
+- Use `remember` for local UI state and `rememberUpdatedState` for values read inside long-lived effects.
 - Collect controller state with `collectAsState()`.
 
 ## Naming

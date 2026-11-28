@@ -2,39 +2,24 @@
 
 ## Ports
 
-| Purpose | Protocol | Ports |
-|---|---|---|
-| Local room WebSocket | TCP | 8765, 9265, 7865, 11265, 21265 |
-| LAN discovery | UDP | 8766, 9266, 7866, 11266, 21266 |
-| Relay (default) | TCP | 8787 (behind TLS in production) |
-| Relay public endpoint | TCP | 443 (`wss://`) |
-
-The Desktop host binds `0.0.0.0` on the first free TCP port from `HOST_PORTS` and the matching UDP
-port from `DISCOVERY_PORTS`. The actual port is shown in the teacher UI and embedded in the QR link.
+The port constants and their values live in
+[communication](../protocol/communication.md#ports). This page covers the network requirements
+around them.
 
 ## Local rooms (LAN)
 
-```
-Desktop teacher ── TCP 8765 ── student apps
-        └───────── UDP 8766 ── discovery replies
-```
-
-Requirements:
+See [topology 1](../architecture/overview.md#1-local-room-desktop-teacher-same-wi-fi) for the component diagram. Requirements:
 
 - Teacher and students on the same network (same subnet or routed LAN).
-- The host machine's firewall allows inbound TCP on the chosen port and inbound UDP on the matching
-  discovery port.
-- Client isolation / AP isolation is disabled. Many school and guest Wi-Fi networks enable it; in
-  that case use an online room.
-- Broadcast traffic is allowed for discovery. If it is blocked, students can still join by typing the
-  address shown under **Connection address**, or by scanning the QR code.
+- The host machine's firewall allows inbound TCP on the chosen port and inbound UDP on the matching discovery port.
+- Client isolation / AP isolation is disabled. Many school and guest Wi-Fi networks enable it; in that case use an online room.
+- Broadcast traffic is allowed for discovery. If it is blocked, students can still join by typing the address shown under **Connection address**, or by scanning the QR code.
 
 ### Address selection
 
 `desktopApp/.../Network.kt` enumerates IPv4 interfaces and:
 
-- skips loopback, link-local, and virtual adapters (VMware, VirtualBox, Hyper-V, WSL, Docker,
-  Bluetooth, TAP, WireGuard, Tailscale, ZeroTier);
+- skips loopback, link-local, and virtual adapters (VMware, VirtualBox, Hyper-V, WSL, Docker, Bluetooth, TAP, WireGuard, Tailscale, ZeroTier);
 - ranks `192.168.*` first, then `10.*`, then `172.*`, then everything else.
 
 The join link embeds up to three addresses, so a laptop with Wi-Fi and Ethernet offers both.
@@ -49,10 +34,7 @@ broadcast.
 
 ## Online rooms (relay)
 
-```
-teacher app ── outbound wss://relay:443/host
-student app ── outbound wss://relay:443/join/<code>
-```
+See [topology 2](../architecture/overview.md#2-online-room-android-or-desktop-teacher).
 
 - Both sides only need outbound TCP 443; no inbound ports on teacher or student devices.
 - TLS is terminated by the relay's reverse proxy (Caddy, nginx, or Tailscale Funnel).
@@ -60,15 +42,8 @@ student app ── outbound wss://relay:443/join/<code>
 
 ## Hybrid rooms
 
-The Desktop app can host a local server and connect to the relay at the same time. Students on the
-LAN use the local address; remote students use the code on the relay. Both paths feed the same
-`LessonHost`.
-
-Set a custom relay for hybrid rooms:
-
-```bash
-PULSE_RELAY_URL=wss://relay.example.com ./gradlew :desktopApp:run
-```
+See [topology 3](../architecture/overview.md#3-hybrid-room-desktop-teacher). A custom relay is set
+with `PULSE_RELAY_URL`; see [relay URL](../development/setup.md#relay-url).
 
 ## Android specifics
 
@@ -93,8 +68,9 @@ New-NetFirewallRule -DisplayName "Pulse Room discovery" -Direction Inbound -Prof
 ### Linux
 
 ```bash
-sudo ufw allow 8765/tcp
-sudo ufw allow 8766/udp
+# The host falls back through all five ports, so open all of them
+sudo ufw allow 8765,9265,7865,11265,21265/tcp
+sudo ufw allow 8766,9266,7866,11266,21266/udp
 ```
 
 ## Troubleshooting

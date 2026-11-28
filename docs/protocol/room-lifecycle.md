@@ -27,16 +27,14 @@ otherwise                                → assign participant, Room.join, Join
 
 Details:
 
-- A returning connection (same WebSocket) or a known `clientId` reuses the existing participant and
-  bypasses the lock/capacity checks.
+- A returning connection (same WebSocket) or a known `clientId` reuses the existing participant and bypasses the lock/capacity checks.
 - New participants get a random nickname from `Nicknames.kt`.
 - First join records `nextAllowedAt = now + firstDelayMs` and opens a presence interval.
 - A participant who left and returns opens a new presence interval but keeps the existing cooldown.
 
 ## 3. Topics
 
-- `startTopic(name)` ends the current topic (if any), creates `t<N>`, and resets every known
-  participant's cooldown to `now + firstDelayMs`.
+- `startTopic(name)` ends the current topic (if any), creates `t<N>`, and resets every known participant's cooldown to `now + firstDelayMs`.
 - The host broadcasts `ServerMessage.TopicChanged(name)` to all students.
 - `currentTopic` is the last topic when its `endedAt` is `null`.
 
@@ -51,17 +49,14 @@ Details:
 | `now < nextAllowedAt` | `TooSoon(retryAfterMs)` → `Rejected("too soon", retryAfterMs)` |
 | Otherwise | Append `StatusEvent`, set `nextAllowedAt = now + cooldownMs` → `StatusAccepted(cooldownMs)` |
 
-Rejected early attempts increment the participant's `rejectedRequests` counter, which the teacher
-screen displays.
+Rejected early attempts increment the participant's `rejectedRequests` counter, which the teacher screen displays.
 
 ## 5. Counts and presence
 
 - `currentCounts()` counts only active participants (presence interval with `to == null`).
-- Each participant contributes their latest status for the current topic, or `NEUTRAL` if they have
-  not answered.
+- Each participant contributes their latest status for the current topic, or `NEUTRAL` if they have not answered.
 - With no topic, everyone counts as `NEUTRAL`.
-- Presence intervals are closed on leave and reopened on return, so attendance statistics can
-  distinguish late arrivals, early leavers, and rejoins.
+- Presence intervals are closed on leave and reopened on return, so attendance statistics can distinguish late arrivals, early leavers, and rejoins.
 
 ## 6. Participant management
 
@@ -73,8 +68,7 @@ screen displays.
 | `unblockAll()` | Clear all blocks and exclusions |
 | `removeRecentJoins(minutes)` | Block and remove every member who joined within the window; clears the burst alert |
 
-Blocked/removed participants are added to `excluded`, and `endLesson()` filters their events and
-presence out of the snapshot.
+Blocked/removed participants are added to `excluded`, and `endLesson()` filters their events and presence out of the snapshot.
 
 ## 7. Join-burst alert
 
@@ -88,8 +82,7 @@ presence out of the snapshot.
 
 - `onDisconnected(connectionId)` closes the participant's presence interval.
 - If the same participant has a newer connection, the old connection's disconnect is ignored.
-- Students retry while their screen is open; a reconnect with the same `clientId` restores the same
-  participant and nickname.
+- Students retry while their screen is open; a reconnect with the same `clientId` restores the same participant and nickname.
 - Relay connection IDs are ephemeral; the relay reports `Gone` when a student socket closes.
 
 ## 9. Ending a lesson
@@ -119,6 +112,5 @@ saved.
 
 - 24 scripted participants arrive over the first 25 simulated seconds; some leave and return.
 - Statuses are weighted per topic (first topic friendly, second harder, then mixed).
-- Autoplay starts `Fractions`, `Equations`, and `Graphs`, then ends the lesson at about 11 simulated
-  minutes.
+- Autoplay starts `Fractions`, `Equations`, and `Graphs`, then ends the lesson at about 11 simulated minutes.
 - `DemoTransport` records `Removed` messages so simulated students stop when removed.

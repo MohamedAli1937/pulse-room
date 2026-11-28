@@ -17,12 +17,9 @@ MutableStateFlow<TeacherState>
 TeacherScreen: session.host.state.collectAsState()
 ```
 
-Every mutating call (`startTopic`, `setLocked`, `remove`, `endLesson`, …) takes the host lock,
-updates `Room`, then publishes an immutable `TeacherState` snapshot. The UI never reads `Room`
-directly.
+Every mutating call (`startTopic`, `setLocked`, `remove`, `endLesson`, …) takes the host lock, updates `Room`, then publishes an immutable `TeacherState` snapshot. The UI never reads `Room` directly.
 
-`TeacherState` contains the room code, current topic, counts, participant list, blocked list,
-connection status lines, interval, limits, and flags (`ended`, `joinBurst`).
+`TeacherState` contains the room code, current topic, counts, participant list, blocked list, connection status lines,interval, limits, and flags (`ended`, `joinBurst`).
 
 ## 2. Student join and status
 
@@ -90,8 +87,7 @@ PulseApp.TeacherHost
    └─ LessonRepository → LessonStorage (JSON file)
 ```
 
-Saving is idempotent per session (`saved` flag). Closing the room after at least one topic also
-calls `endLesson()` before saving, so partial lessons are kept. Demo sessions are never saved.
+Saving is idempotent per session (`saved` flag). Closing the room after at least one topic also calls `endLesson()` before saving, so partial lessons are kept. Demo sessions are never saved.
 
 ## 5. History and report
 
@@ -154,9 +150,7 @@ The relay wraps every application message:
 
 ### Hybrid (Desktop)
 
-`CompositeTransport` holds `[LocalKtorTransport, RelayTransport]` and forwards `send`, `broadcast`,
-and `close` to both. `LessonHost` sees one transport; connection IDs are unique across both because
-they are random.
+`CompositeTransport` holds `[LocalKtorTransport, RelayTransport]` and forwards `send`, `broadcast`, and `close` to both. `LessonHost` sees one transport; connection IDs are unique across both because they are random.
 
 ## 7. Demo flow
 
@@ -170,8 +164,7 @@ DemoSession
         └─ autoplay: Fractions → Equations → Graphs → endLesson
 ```
 
-Simulated time runs `speed` times faster than wall time (default 6×). The rest of the pipeline
-(`Room`, `Stats`, `Report`) is the real one.
+Simulated time runs `speed` times faster than wall time (default 6×). The rest of the pipeline (`Room`, `Stats`, `Report`) is the real one.
 
 ## 8. Concurrency
 

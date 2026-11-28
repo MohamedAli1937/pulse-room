@@ -25,6 +25,10 @@ dependencies {
     debugImplementation(libs.compose.uiTooling)
 }
 
+base {
+    archivesName.set("Pulse Room")
+}
+
 android {
     namespace = "org.medali.pulseroom"
     compileSdk = libs.versions.android.compileSdk.get().toInt()

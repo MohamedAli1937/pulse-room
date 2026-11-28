@@ -26,8 +26,8 @@ compose.desktop {
         mainClass = "org.medali.pulseroom.MainKt"
 
         nativeDistributions {
-            targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
-            packageName = "org.medali.pulseroom"
+            targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb)
+            packageName = "Pulse Room"
             packageVersion = "1.0.0"
             modules("java.prefs")
             windows {

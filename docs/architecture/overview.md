@@ -1,7 +1,6 @@
 # Architecture Overview
 
-Pulse Room is a classroom feedback tool. A teacher opens a room, students join with an
-8-character code or a QR link, and during the lesson they tap one of three answers:
+Pulse Room is a classroom feedback tool. A teacher opens a room, students join with an 8-character code or a QR link, and during the lesson they tap one of three answers:
 
 - **Got it**
 - **Unsure**
@@ -13,8 +12,7 @@ Reports and lesson history are stored on the teacher's device.
 ## Design goals
 
 - **No student accounts.** Joining needs only the room code; nicknames are generated at random.
-- **Private by default.** The teacher sees aggregate counts and random nicknames, never which
-  student chose which answer.
+- **Private by default.** The live teacher view shows aggregate counts and random nicknames, not who chose which answer. Per-participant events exist only in the local lesson file, because reports need them to compute recovery and attendance.
 - **Works offline on a LAN.** The Desktop app can host a room directly over Wi-Fi.
 - **Works across networks.** An optional relay server carries rooms over the internet.
 - **Local-first history.** Lessons are JSON files on disk; nothing is uploaded after the lesson.
@@ -24,7 +22,7 @@ Reports and lesson history are stored on the teacher's device.
 | Component | Runs on | Role |
 |---|---|---|
 | Android app | Phone / tablet | Teacher (online rooms) or student |
-| Desktop app | Windows / macOS / Linux | Teacher; can host a LAN room, an online room, or both |
+| Desktop app | Windows / macOS / Linux | Teacher (LAN, online, or hybrid room) or student |
 | Relay server | Any JVM host | Routes messages between online hosts and students |
 | Shared module | Compiled into both apps | Protocol, room state, statistics, Compose UI |
 
@@ -42,8 +40,7 @@ student app ──WebSocket ws://<lan-ip>:8765/ws──┤
                                     └─ LessonHost (room state)
 ```
 
-Students find the host either by scanning the QR code (which embeds the address), by typing the
-address, or through UDP discovery on the local network.
+Students find the host either by scanning the QR code (which embeds the address), by typing the address, or through UDP discovery on the local network.
 
 ### 2. Online room (Android or Desktop teacher)
 
@@ -57,14 +54,11 @@ student app ──wss://relay/join/<code>──┤
 teacher app ──wss://relay/host─────────┘
 ```
 
-The relay never interprets answers. It only forwards opaque payloads between the host connection
-and the student connections registered for a code.
+The relay does not parse or store answers. It forwards payloads between the host connection and the student connections registered for a code. The payloads are plain JSON inside TLS, not end-to-end encrypted, so whoever operates the relay could read them.
 
 ### 3. Hybrid room (Desktop teacher)
 
-The Desktop app can run both transports at once through `CompositeTransport`: a local Ktor server
-for students on the same Wi-Fi and a relay connection for students elsewhere. Both feed the same
-`LessonHost`, so every student appears in one room.
+The Desktop app can run both transports at once through `CompositeTransport`: a local Ktor server for students on the same Wi-Fi and a relay connection for students elsewhere. Both feed the same `LessonHost`, so every student appears in one room.
 
 ## Layer map
 
@@ -89,6 +83,8 @@ for students on the same Wi-Fi and a relay connection for students elsewhere. Bo
 
 ## Technology
 
+Versions are a snapshot; `gradle/libs.versions.toml` is the source of truth.
+
 | Area | Choice |
 |---|---|
 | Language | Kotlin 2.4.21 |
@@ -104,4 +100,5 @@ for students on the same Wi-Fi and a relay connection for students elsewhere. Bo
 - No user accounts, cloud sync, or server-side lesson storage.
 - No per-student analytics or ranking.
 - No LLM/AI features. "Quick answers" are deterministic heuristics in `engine/Coach.kt`.
-- No iOS target, even though the project uses Kotlin Multiplatform.
+- No iOS target yet. It is deferred, not rejected (see
+  [ADR-001](../decisions/ADR-001-kotlin-multiplatform.md)).

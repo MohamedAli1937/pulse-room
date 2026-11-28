@@ -2,8 +2,7 @@
 
 Pulse Room uses WebSocket text frames carrying JSON. There are two independent layers:
 
-1. **Application protocol** — `ClientMessage` and `ServerMessage` between a student app and the
-   teacher's `LessonHost`.
+1. **Application protocol** — `ClientMessage` and `ServerMessage` between a student app and the teacher's `LessonHost`.
 2. **Relay envelope** — `HostFrame` and `RelayFrame` between the teacher app and the relay server.
 
 The relay never parses application messages; it forwards their JSON text unchanged.
@@ -26,8 +25,7 @@ The relay never parses application messages; it forwards their JSON text unchang
 | `DISCOVERY_PORTS` | 8766, 9266, 7866, 11266, 21266 |
 | `RELAY_PORT` | 8787 (default; overridable with `PORT`) |
 
-The Desktop host tries `HOST_PORTS` in order and keeps the first free port. The discovery responder
-binds the matching UDP port from `DISCOVERY_PORTS`.
+The Desktop host tries `HOST_PORTS` in order and keeps the first free port. The discovery responder binds the matching UDP port from `DISCOVERY_PORTS`.
 
 ## Room codes and join links
 
@@ -51,18 +49,14 @@ binds the matching UDP port from `DISCOVERY_PORTS`.
 4. UDP discovery results, one port each.
 5. The relay at `<relay>/join/<code>`.
 
-The first attempt that receives a non-`Rejected` reply wins. Any `Rejected` first reply is treated as
-a failed attempt, and its reason is remembered so the UI can show the real cause instead of
-"not found".
+The first attempt that receives a non-`Rejected` reply wins. Any `Rejected` first reply is treated as a failed attempt, and its reason is remembered so the UI can show the real cause instead of "not found".
 
 ## Framing
 
 - One JSON object per WebSocket text frame.
 - Binary frames are ignored.
-- Default `Json` configuration: class discriminator is `type`; fields equal to their defaults may be
-  omitted.
-- Malformed JSON is dropped. The local host replies `Rejected("bad message")` when it cannot decode a
-  client frame.
+- Default `Json` configuration: class discriminator is `type`; fields equal to their defaults may be omitted.
+- Malformed JSON is dropped. The local host replies `Rejected("bad message")` when it cannot decode a client frame.
 
 ### Example: student join
 
@@ -109,3 +103,4 @@ teacher has not blocked that client.
 - The relay is intentionally public; it is a message router, not a trust boundary.
 - Rate limits and short blocks protect the relay from brute-force joins and spam.
 - LAN rooms use cleartext `ws://`; online rooms use TLS (`wss://`) terminated by the relay's proxy.
+- Payloads are not end-to-end encrypted: the relay forwards them without storing or parsing them, but an operator of the relay could read them.

@@ -1,7 +1,6 @@
 # Message Types
 
-All types are `kotlinx.serialization` sealed interfaces with a `type` discriminator. Status values
-are serialized by enum name: `NEUTRAL`, `GOT_IT`, `UNSURE`, `LOST`.
+All types are `kotlinx.serialization` sealed interfaces with a `type` discriminator. Status values are serialized by enum name: `NEUTRAL`, `GOT_IT`, `UNSURE`, `LOST`.
 
 ## Application protocol
 

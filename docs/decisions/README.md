@@ -1,7 +1,6 @@
 # Architecture Decisions
 
-This directory records decisions that shaped the project. Each record is short and immutable: if a
-decision changes, add a new ADR that supersedes the old one.
+This directory records decisions that shaped the project. Each record is short and immutable: if a decision changes, add a new ADR that supersedes the old one.
 
 ## Index
 

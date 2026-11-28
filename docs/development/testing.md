@@ -1,7 +1,6 @@
 # Testing
 
-All automated tests live in `shared/src/commonTest/kotlin/engine` and use `kotlin.test`. They run on
-the JVM and on the Android host, so no emulator or device is required.
+All automated tests live in `shared/src/commonTest/kotlin/engine` and use `kotlin.test`. They run on the JVM and on the Android host, so no emulator or device is required.
 
 ## Commands
 
@@ -30,11 +29,9 @@ HTML reports are written under `shared/build/reports/tests/`.
 | `LessonRepositoryTest` | Newest-first summaries, delete, distinct recent names |
 | `LessonHostTest` | Join validation, cooldowns, reconnects, locking, capacity, removal/blocking, burst alerts, snapshots, join links |
 
-`relay/src/test/kotlin/.../RateLimiterTest.kt` covers the relay's sliding-window rate limiter and
-`X-Forwarded-For` handling.
+`relay/src/test/kotlin/.../RateLimiterTest.kt` covers the relay's sliding-window rate limiter and `X-Forwarded-For` handling.
 
-`TestFixtures.kt` provides `sampleSnapshot()`, the shared lesson fixture used by the export and
-repository tests.
+`TestFixtures.kt` provides `sampleSnapshot()`, the shared lesson fixture used by the export and repository tests.
 
 ## Test patterns
 
@@ -50,18 +47,15 @@ t += 20_000
 
 ### In-memory storage
 
-`MemoryLessonStorage` implements `LessonStorage` for repository tests; production uses
-`FileLessonStorage`.
+`MemoryLessonStorage` implements `LessonStorage` for repository tests; production uses `FileLessonStorage`.
 
 ### Fake transport
 
-`LessonHostTest.FakeTransport` records sent messages, broadcasts, closed connections, and addresses.
-It lets tests drive `host.onMessage(...)` and assert on replies without a network.
+`LessonHostTest.FakeTransport` records sent messages, broadcasts, closed connections, and addresses. It lets tests drive `host.onMessage(...)` and assert on replies without a network.
 
 ### Pure statistics
 
-`Stats.kt`, `Timeline.kt`, and `Export.kt` are pure functions over `LessonSnapshot`, so report tests
-build a fixture and assert on strings/numbers directly.
+`Stats.kt`, `Timeline.kt`, and `Export.kt` are pure functions over `LessonSnapshot`, so report tests build a fixture and assert on strings/numbers directly.
 
 ## What is not covered
 
@@ -70,5 +64,4 @@ build a fixture and assert on strings/numbers directly.
 - Relay tests cover only rate limiting and client-IP parsing; WebSocket routing is tested manually.
 - No network tests for `LocalKtorTransport` or `RelayTransport`.
 
-When adding logic, prefer putting it in a pure `engine` function so it can be covered by a
-`commonTest` test with an injected clock.
+When adding logic, prefer putting it in a pure `engine` function so it can be covered by a `commonTest` test with an injected clock.
