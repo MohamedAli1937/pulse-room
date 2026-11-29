@@ -39,7 +39,7 @@ teacher sees the class as a whole.
 
 ## Demo & Screenshots
 
-- **Demo video:** `docs/assets/demo/` — _[Add link or embed demo video here]_
+- **Demo video:** [watch on YouTube](https://youtu.be/VmbmXjszYwY) or play the local copy in [`docs/assets/demo/demo.mp4`](docs/assets/demo/demo.mp4).
 
 ### Desktop (JVM)
 
