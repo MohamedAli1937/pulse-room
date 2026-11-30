@@ -39,9 +39,7 @@ teacher sees the class as a whole.
 
 ## Demo & Screenshots
 
-- **Demo video:** [watch on YouTube](https://youtu.be/VmbmXjszYwY) or play the local copy in [`docs/assets/demo/demo.mp4`](docs/assets/demo/demo.mp4).
-  
-  https://github.com/user-attachments/assets/9966821b-6722-4043-8e72-ed0ae31b8bf2
+- **Demo video (3:32):** [watch on YouTube](https://youtu.be/I5mAAkybVsA) or play the local copy in [`docs/assets/demo/demo.mp4`](docs/assets/demo/demo.mp4).
 
 ### Desktop (JVM)
 

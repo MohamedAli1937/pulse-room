@@ -32,6 +32,6 @@ Start with the [architecture overview](architecture/overview.md), then follow th
 
 ## Media & Essay
 
-- [Demo video](https://youtu.be/VmbmXjszYwY) (local copy: `docs/assets/demo/demo.mp4`)
+- [Demo video](https://youtu.be/I5mAAkybVsA) (3:32, local copy: `docs/assets/demo/demo.mp4`)
 - `docs/assets/screenshots/`: UI screenshots referenced by the root [README](../README.md#demo--screenshots)
 - [Author essay](../essay.md): background and project story
