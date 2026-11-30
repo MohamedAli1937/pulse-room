@@ -41,6 +41,8 @@ teacher sees the class as a whole.
 
 - **Demo video (3:32):** [watch on YouTube](https://youtu.be/I5mAAkybVsA) or play the local copy in [`docs/assets/demo/demo.mp4`](docs/assets/demo/demo.mp4).
 
+  https://github.com/user-attachments/assets/32393712-2040-4687-95af-af511f4eecc4
+
 ### Desktop (JVM)
 
 | Home | Create / Teacher Room | Lesson Report |
