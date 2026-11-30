@@ -67,6 +67,8 @@ teacher sees the class as a whole.
 
 You need **JDK 17 or newer** (21 recommended). The first Gradle run downloads dependencies and is slow.
 
+**No build needed:** download the signed [Android APK or Windows installer (EXE / MSI)](https://github.com/MohamedAli1937/pulse-room/releases/latest), plus SHA-256 checksums.
+
 ```bash
 git clone https://github.com/MohamedAli1937/pulse-room.git
 cd pulse-room
